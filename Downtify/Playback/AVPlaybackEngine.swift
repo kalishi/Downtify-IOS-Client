@@ -29,6 +29,8 @@ protocol PlaybackEngining: AnyObject {
     func beginCrossfade(over seconds: TimeInterval)
     /// Stops a song that is still fading out and restores full volume.
     func cancelCrossfade()
+    /// Lowers the volume to silence over `seconds`. Cancelling the calling task restores full volume.
+    func fadeOut(over seconds: TimeInterval) async
 }
 
 extension PlaybackEngining {
@@ -38,6 +40,7 @@ extension PlaybackEngining {
     func setNormalization(_ normalization: PlaybackNormalization) {}
     func beginCrossfade(over seconds: TimeInterval) {}
     func cancelCrossfade() {}
+    func fadeOut(over seconds: TimeInterval) async {}
 }
 
 /// Equal-power fade curves: the two songs together keep a steady loudness through the overlap.
@@ -163,8 +166,19 @@ final class AVPlaybackEngine: PlaybackEngining {
     }
 
     func pause() {
-        cancelCrossfade()
+        // Pause first: ending a fade restores full volume, which must not be heard.
         player.pause()
+        cancelCrossfade()
+    }
+
+    func fadeOut(over seconds: TimeInterval) async {
+        guard seconds > 0 else { return }
+        finishOutgoing()
+        fadeIn?.cancel()
+        fadeIn = nil
+        // `player` is read on every step, so a song that starts during the fade keeps fading too.
+        await Self.ramp(over: seconds) { [weak self] in self?.player.volume = CrossfadeCurve.fadeOut($0) }
+        if Task.isCancelled { player.volume = 1 }
     }
 
     func beginCrossfade(over seconds: TimeInterval) {

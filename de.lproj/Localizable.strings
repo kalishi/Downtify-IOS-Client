@@ -823,3 +823,9 @@
 "Your server already has this song. Download another copy?" = "Dein Server hat diesen Titel bereits. Eine weitere Kopie laden?";
 "Add Anyway" = "Trotzdem hinzufügen";
 "Your server already has this song." = "Dein Server hat diesen Titel bereits.";
+
+/* Sleep timer */
+"Sleep Timer" = "Sleep-Timer";
+"End of Track" = "Ende des Titels";
+"End of Episode" = "Ende der Folge";
+"Turn Off Timer" = "Timer ausschalten";

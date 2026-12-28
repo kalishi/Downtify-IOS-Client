@@ -830,3 +830,9 @@
 "Your server already has this song. Download another copy?" = "Votre serveur a déjà ce morceau. En télécharger une autre copie ?";
 "Add Anyway" = "Ajouter quand même";
 "Your server already has this song." = "Votre serveur a déjà ce morceau.";
+
+/* Sleep timer */
+"Sleep Timer" = "Minuteur de veille";
+"End of Track" = "Fin du morceau";
+"End of Episode" = "Fin de l’épisode";
+"Turn Off Timer" = "Désactiver le minuteur";

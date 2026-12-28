@@ -830,3 +830,9 @@
 "Your server already has this song. Download another copy?" = "Ο διακομιστής σας έχει ήδη αυτό το τραγούδι. Λήψη άλλου αντιγράφου;";
 "Add Anyway" = "Προσθήκη ούτως ή άλλως";
 "Your server already has this song." = "Ο διακομιστής σας έχει ήδη αυτό το τραγούδι.";
+
+/* Sleep timer */
+"Sleep Timer" = "Χρονοδιακόπτης ύπνου";
+"End of Track" = "Τέλος κομματιού";
+"End of Episode" = "Τέλος επεισοδίου";
+"Turn Off Timer" = "Απενεργοποίηση χρονοδιακόπτη";

@@ -1031,6 +1031,7 @@ private struct NowPlayingView: View {
                     .downtifyFont(.footnote)
                     .foregroundStyle(DowntifyStyle.error)
             }
+            SleepTimerMenu(playback: playback)
             if item != nil {
                 Button("Back to music", systemImage: "music.note") { playback.returnToMusic() }
                     .buttonStyle(IAmpButtonStyle())
@@ -1207,6 +1208,7 @@ private struct NowPlayingView: View {
         } else if item != nil {
             Button("Back to music", systemImage: "music.note") { playback.returnToMusic() }
         }
+        Menu("Sleep Timer", systemImage: "moon.zzz") { SleepTimerChoices(playback: playback) }
     }
 
     @ViewBuilder
@@ -1505,6 +1507,8 @@ private struct NowPlayingView: View {
                 }
                 .accessibilityHint("Open queue")
                 .accessibilityIdentifier("player.queue")
+
+                SleepTimerMenu(playback: playback)
 
                 if let actionTrack, let link = library.shareLink(for: actionTrack) {
                     ShareLink(item: link.url, message: Text(verbatim: "\(actionTrack.title) – \(actionTrack.artist)")) {
@@ -1886,6 +1890,68 @@ private struct NowPlayingView: View {
 }
 
 /// Icon over a short label; keeps the 44 pt target and wraps at large Dynamic Type sizes.
+/// The sleep timer in the player's action row; counts down while it runs.
+private struct SleepTimerMenu: View {
+    @ObservedObject var playback: PlaybackController
+    @Environment(\.downtifyPalette) private var palette
+
+    var body: some View {
+        Menu { SleepTimerChoices(playback: playback) } label: {
+            VStack(spacing: 4) {
+                Image(systemName: playback.sleepTimer == nil ? "moon.zzz" : "moon.zzz.fill")
+                    .downtifyFont(.title3).frame(height: 28)
+                title
+                    .font(.caption.weight(.medium))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(playback.sleepTimer == nil ? Color.primary : palette.accent)
+            .frame(maxWidth: .infinity, minHeight: DowntifyStyle.minimumControlSize)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Sleep Timer")
+        .accessibilityValue(value)
+        .accessibilityIdentifier("player.sleepTimer")
+    }
+
+    @ViewBuilder
+    private var title: some View {
+        switch playback.sleepTimer {
+        case nil: Text("Sleep Timer")
+        case .endOfTrack: SleepTimerChoices.endTitle(isPodcast: playback.podcast != nil)
+        case .at(let date): Text(timerInterval: Date.now...max(date, .now), countsDown: true).monospacedDigit()
+        }
+    }
+
+    private var value: Text {
+        switch playback.sleepTimer {
+        case nil: Text("Off")
+        case .endOfTrack: SleepTimerChoices.endTitle(isPodcast: playback.podcast != nil)
+        case .at(let date): Text(date, style: .time)
+        }
+    }
+}
+
+private struct SleepTimerChoices: View {
+    @ObservedObject var playback: PlaybackController
+
+    static func endTitle(isPodcast: Bool) -> Text {
+        isPodcast ? Text("End of Episode") : Text("End of Track")
+    }
+
+    var body: some View {
+        if playback.sleepTimer != nil {
+            Button("Turn Off Timer", systemImage: "xmark.circle", role: .destructive) { playback.cancelSleepTimer() }
+        }
+        ForEach(PlaybackSleepTimer.minuteChoices, id: \.self) { minutes in
+            Button(String(localized: "\(Int(minutes)) min")) {
+                playback.startSleepTimer(after: TimeInterval(minutes * 60))
+            }
+        }
+        Button { playback.sleepAtEndOfTrack() } label: { Self.endTitle(isPodcast: playback.podcast != nil) }
+    }
+}
+
 private struct NowPlayingActionLabel: View {
     let title: String
     let systemImage: String

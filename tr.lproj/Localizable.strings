@@ -833,3 +833,9 @@
 "Your server already has this song. Download another copy?" = "Sunucunuzda bu şarkı zaten var. Başka bir kopya indirilsin mi?";
 "Add Anyway" = "Yine de ekle";
 "Your server already has this song." = "Sunucunuzda bu şarkı zaten var.";
+
+/* Sleep timer */
+"Sleep Timer" = "Uyku Zamanlayıcısı";
+"End of Track" = "Şarkının sonunda";
+"End of Episode" = "Bölümün sonunda";
+"Turn Off Timer" = "Zamanlayıcıyı kapat";

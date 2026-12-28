@@ -830,3 +830,9 @@
 "Your server already has this song. Download another copy?" = "Сървърът ви вече има тази песен. Да се изтегли ли още едно копие?";
 "Add Anyway" = "Добавяне въпреки това";
 "Your server already has this song." = "Сървърът ви вече има тази песен.";
+
+/* Sleep timer */
+"Sleep Timer" = "Таймер за сън";
+"End of Track" = "Край на песента";
+"End of Episode" = "Край на епизода";
+"Turn Off Timer" = "Изключване на таймера";

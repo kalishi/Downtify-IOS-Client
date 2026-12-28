@@ -529,6 +529,72 @@ final class PlaybackTests: XCTestCase {
     }
 
     @MainActor
+    func testSleepTimerFadesOutThenPauses() async throws {
+        let fixture = try await playingFixture([track("first"), track("second")])
+        fixture.controller.startSleepTimer(after: 0.05)
+        guard case .at = fixture.controller.sleepTimer else { return XCTFail("expected a running timer") }
+
+        try await wait { fixture.controller.sleepTimer == nil }
+        XCTAssertEqual(fixture.engine.fadeOuts, [0.05])
+        XCTAssertEqual(fixture.controller.phase, .paused)
+        XCTAssertEqual(fixture.controller.queue.current?.track.id, "first")
+    }
+
+    @MainActor
+    func testCancelledSleepTimerKeepsPlaying() async throws {
+        let fixture = try await playingFixture([track("first")])
+        fixture.controller.startSleepTimer(after: 0.05)
+        fixture.controller.cancelSleepTimer()
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertNil(fixture.controller.sleepTimer)
+        XCTAssertEqual(fixture.controller.phase, .playing)
+        XCTAssertTrue(fixture.engine.fadeOuts.isEmpty)
+    }
+
+    /// The next song is ready to play, but only once the listener asks for it.
+    @MainActor
+    func testSleepAtEndOfTrackStopsBeforeTheNextSongWithoutCrossfade() async throws {
+        let fixture = try await playingFixture([track("first"), track("second")])
+        fixture.controller.setCrossfade(6)
+        fixture.controller.sleepAtEndOfTrack()
+        fixture.engine.onEvent?(.position(97, duration: 100))
+        XCTAssertTrue(fixture.engine.crossfades.isEmpty)
+
+        fixture.engine.onEvent?(.ended)
+        XCTAssertNil(fixture.controller.sleepTimer)
+        XCTAssertEqual(fixture.controller.queue.current?.track.id, "second")
+        XCTAssertEqual(fixture.controller.phase, .paused)
+        XCTAssertEqual(fixture.engine.loads.count, 1)
+    }
+
+    @MainActor
+    func testSleepAtEndOfLastTrackDoesNotStartAutoplay() async throws {
+        let fixture = try await playingFixture([track("first")])
+        fixture.controller.setAutoplay(true)
+        fixture.controller.sleepAtEndOfTrack()
+        fixture.engine.onEvent?(.ended)
+        XCTAssertEqual(fixture.controller.phase, .ended)
+    }
+
+    @MainActor
+    private func playingFixture(_ tracks: [LibraryTrack]) async throws -> PlaybackFixture {
+        let fixture = PlaybackFixture()
+        await fixture.controller.updateSession(deviceSession()) { [] }
+        let starts = expectation(description: "Track starts")
+        fixture.engine.onPlay = { starts.fulfill() }
+        fixture.controller.replaceQueue(tracks)
+        await fulfillment(of: [starts], timeout: 3)
+        fixture.engine.onPlay = nil
+        return fixture
+    }
+
+    @MainActor
+    private func wait(until condition: () -> Bool) async throws {
+        for _ in 0..<200 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(condition())
+    }
+
+    @MainActor
     func testCrossfadeIsOffByDefaultAndKeepsAlbumsGapless() {
         let name = "DowntifyTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
@@ -1877,6 +1943,8 @@ private final class TestPlaybackEngine: PlaybackEngining {
     func resetMediaServices() { mediaResets += 1 }
     var crossfades: [TimeInterval] = []
     func beginCrossfade(over seconds: TimeInterval) { crossfades.append(seconds) }
+    var fadeOuts: [TimeInterval] = []
+    func fadeOut(over seconds: TimeInterval) async { fadeOuts.append(seconds) }
 }
 
 private actor TestPodcasts: PodcastPlaybackServing {

@@ -830,3 +830,9 @@
 "Your server already has this song. Download another copy?" = "A szerveren már megvan ez a dal. Letöltesz még egy példányt?";
 "Add Anyway" = "Hozzáadás mindenképp";
 "Your server already has this song." = "A szerveren már megvan ez a dal.";
+
+/* Sleep timer */
+"Sleep Timer" = "Elalvási időzítő";
+"End of Track" = "A szám végén";
+"End of Episode" = "Az epizód végén";
+"Turn Off Timer" = "Időzítő kikapcsolása";

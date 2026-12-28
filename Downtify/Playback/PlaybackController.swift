@@ -11,6 +11,16 @@ struct PodcastSelection: Equatable {
     let episode: PodcastEpisode
 }
 
+/// When playback stops on its own.
+enum PlaybackSleepTimer: Equatable {
+    case at(Date)
+    case endOfTrack
+
+    static let minuteChoices = [15, 30, 45, 60]
+    /// Seconds of fade before a timed stop.
+    static let fade: TimeInterval = 10
+}
+
 @MainActor
 final class PlaybackController: ObservableObject {
     @Published private(set) var queue = PlaybackQueue()
@@ -47,6 +57,10 @@ final class PlaybackController: ObservableObject {
     var autoplayProvider: (@MainActor (PlaybackItem) async -> [PlaybackItem])?
     private var autoplayTask: Task<Void, Never>?
     private var autoplayResumesPlayback = false
+
+    @Published private(set) var sleepTimer: PlaybackSleepTimer?
+    private var sleepTask: Task<Void, Never>?
+    private var isSleepFading = false
 
     private let cache: PlaybackCache?
     private let preloadCache: PlaybackPreloadCache?
@@ -667,11 +681,69 @@ final class PlaybackController: ObservableObject {
 
     private var preferredQuality: PlaybackQuality { qualityPreferences.preferred(on: lastConnectedNetwork) }
 
+    // MARK: Sleep timer
+
+    /// Fades out and pauses after `seconds`.
+    func startSleepTimer(after seconds: TimeInterval) {
+        cancelSleepTimer()
+        let deadline = Date().addingTimeInterval(seconds)
+        let fade = min(PlaybackSleepTimer.fade, seconds)
+        sleepTimer = .at(deadline)
+        sleepTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds - fade))
+            guard !Task.isCancelled else { return }
+            await self?.sleep(deadline: deadline, fade: fade)
+        }
+    }
+
+    /// Pauses when the current song or episode ends.
+    func sleepAtEndOfTrack() {
+        cancelSleepTimer()
+        sleepTimer = .endOfTrack
+    }
+
+    func cancelSleepTimer() {
+        sleepTask?.cancel()
+        sleepTask = nil
+        sleepTimer = nil
+    }
+
+    private func sleep(deadline: Date, fade: TimeInterval) async {
+        // iOS suspends the paused app, so an old timer can fire when the listener comes back. That is not bedtime.
+        let expired = Date().timeIntervalSince(deadline) > 30
+        if !expired, wantsPlayback {
+            isSleepFading = true
+            await engine.fadeOut(over: fade)
+            isSleepFading = false
+            guard !Task.isCancelled else { return }
+        }
+        sleepTask = nil
+        sleepTimer = nil
+        // Also covers a call in progress: playback must not resume after it.
+        if !expired, wantsPlayback || resumeAfterInterruption || resumeAfterNetworkFailure { pause() }
+    }
+
+    /// Ends an end-of-track timer with the next song selected and paused; true when it handled the end of the song.
+    private func sleepAfterTrack() -> Bool {
+        guard sleepTimer == .endOfTrack else { return false }
+        cancelSleepTimer()
+        guard let next = queue.next(automatic: true) else { return false }
+        if next == queue.currentID {
+            pause()
+            seek(to: 0)
+        } else {
+            engine.pause()
+            wantsPlayback = false
+            advance(to: next)
+        }
+        return true
+    }
+
     // MARK: Crossfade
 
     /// Starts the next song early so the two overlap; true when playback moved on.
     private func crossfadeIfDue() -> Bool {
-        guard crossfade > 0, podcast == nil, wantsPlayback, loaded, phase == .playing,
+        guard crossfade > 0, podcast == nil, sleepTimer != .endOfTrack, !isSleepFading, wantsPlayback, loaded, phase == .playing,
               let duration, position >= duration - crossfade,
               let currentID = queue.currentID, let current = queue.current?.item,
               let nextID = queue.next(automatic: true), nextID != currentID,
@@ -1026,6 +1098,8 @@ final class PlaybackController: ObservableObject {
             if let duration, phase == .playing { recordListen(at: duration) }
             resetListen()
             cancelPrefetch()
+            let sleeping = sleepTimer == .endOfTrack
+            if sleepAfterTrack() { return }
             if let next = queue.next(automatic: true) {
                 if next == queue.currentID {
                     seek(to: 0)
@@ -1036,7 +1110,7 @@ final class PlaybackController: ObservableObject {
                 return
             }
             // Autoplay may still be fetching similar songs; playback resumes when they arrive.
-            let continuing = topUpAutoplay(resume: true)
+            let continuing = !sleeping && topUpAutoplay(resume: true)
             wantsPlayback = false
             engine.pause()
             if !continuing { audioSession.deactivate() }
@@ -1083,6 +1157,7 @@ final class PlaybackController: ObservableObject {
             }
         case .ended:
             guard wantsPlayback, loaded else { return }
+            if sleepTimer == .endOfTrack { cancelSleepTimer() }
             wantsPlayback = false
             engine.pause()
             audioSession.deactivate()
