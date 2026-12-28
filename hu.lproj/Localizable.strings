@@ -836,3 +836,10 @@
 "End of Track" = "A szám végén";
 "End of Episode" = "Az epizód végén";
 "Turn Off Timer" = "Időzítő kikapcsolása";
+
+/* Playback on other devices */
+"Playing on %@" = "Lejátszás itt: %@";
+"Paused on %@" = "Szüneteltetve itt: %@";
+"Resume Here" = "Folytatás itt";
+"Playback moved to %@" = "A lejátszás átkerült ide: %@";
+"That playback is no longer available." = "Ez a lejátszás már nem érhető el.";

@@ -836,3 +836,10 @@
 "End of Track" = "Τέλος κομματιού";
 "End of Episode" = "Τέλος επεισοδίου";
 "Turn Off Timer" = "Απενεργοποίηση χρονοδιακόπτη";
+
+/* Playback on other devices */
+"Playing on %@" = "Αναπαραγωγή σε %@";
+"Paused on %@" = "Σε παύση σε %@";
+"Resume Here" = "Συνέχεια εδώ";
+"Playback moved to %@" = "Η αναπαραγωγή μεταφέρθηκε σε %@";
+"That playback is no longer available." = "Αυτή η αναπαραγωγή δεν είναι πλέον διαθέσιμη.";

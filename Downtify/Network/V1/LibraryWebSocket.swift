@@ -6,6 +6,10 @@ enum LibraryLiveEvent: Equatable {
     case collectionsChanged
     case musicPolicyChanged
     case downloadQueueChanged
+    /// One of the account's players reported a change; `id` ends with its player id.
+    case playbackChanged(id: String)
+    /// The device named `device` took over the songs of `player`.
+    case playbackTransferred(player: String, device: String)
 
     static func decode(_ message: URLSessionWebSocketTask.Message) -> Self? {
         let data: Data
@@ -23,6 +27,9 @@ enum LibraryLiveEvent: Equatable {
         // Queue reloads and progress frames describe server-side jobs. They must not
         // trigger a library feed sync; the queue has its own refresh path.
         case "queue_reload", "download_progress", "queue_progress": return .downloadQueueChanged
+        case "playback_state": return (event.id ?? event.session?.id).map { .playbackChanged(id: $0) }
+        case "playback_transferred":
+            return event.player.map { .playbackTransferred(player: $0, device: event.to ?? "") }
         default: return nil
         }
     }
@@ -32,6 +39,12 @@ enum LibraryLiveEvent: Equatable {
         let song: [String: CatalogJSONValue]?
         let progress: Double?
         let status: String?
+        let id: String?
+        let player: String?
+        let to: String?
+        let session: Player?
+
+        struct Player: Decodable { let id: String }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -39,9 +52,14 @@ enum LibraryLiveEvent: Equatable {
             song = try container.decodeIfPresent([String: CatalogJSONValue].self, forKey: .song)
             progress = try container.decodeIfPresent(Double.self, forKey: .progress)
             status = try container.decodeIfPresent(String.self, forKey: .status)
+            // Other events use these names for values of other types.
+            id = try? container.decodeIfPresent(String.self, forKey: .id)
+            player = try? container.decodeIfPresent(String.self, forKey: .player)
+            to = try? container.decodeIfPresent(String.self, forKey: .to)
+            session = try? container.decodeIfPresent(Player.self, forKey: .session)
         }
 
-        private enum CodingKeys: String, CodingKey { case type, song, progress, status }
+        private enum CodingKeys: String, CodingKey { case type, song, progress, status, id, player, to, session }
 
         var isDownloadProgress: Bool { song != nil && (progress != nil || status != nil) }
     }

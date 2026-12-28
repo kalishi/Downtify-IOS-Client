@@ -366,6 +366,13 @@ final class LibrarySyncTests: XCTestCase {
         XCTAssertEqual(LibraryLiveEvent.decode(.string(#"{"type":"likes","count":3}"#)), .collectionsChanged)
         XCTAssertEqual(LibraryLiveEvent.decode(.string(#"{"type":"music_policy_changed"}"#)), .musicPolicyChanged)
         XCTAssertNil(LibraryLiveEvent.decode(.string(#"{"type":"other"}"#)))
+        XCTAssertEqual(LibraryLiveEvent.decode(.string(#"{"type":"playback_state","id":"d:web","stopped":true}"#)),
+                       .playbackChanged(id: "d:web"))
+        XCTAssertEqual(LibraryLiveEvent.decode(.string(#"{"type":"playback_state","session":{"id":"d:web","player":"web"}}"#)),
+                       .playbackChanged(id: "d:web"))
+        XCTAssertEqual(LibraryLiveEvent.decode(.string(#"{"type":"playback_transferred","id":"d:p","player":"p","to":"Firefox"}"#)),
+                       .playbackTransferred(player: "p", device: "Firefox"))
+        XCTAssertEqual(LibraryLiveEvent.decode(.string(#"{"type":"library_changed","id":7,"session":"x","to":3}"#)), .libraryChanged)
         socket.continuation.yield(.musicPolicyChanged)
         await fulfillment(of: [policyRefresh], timeout: 3)
         socket.continuation.yield(.libraryChanged)

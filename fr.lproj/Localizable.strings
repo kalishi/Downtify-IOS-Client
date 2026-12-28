@@ -836,3 +836,10 @@
 "End of Track" = "Fin du morceau";
 "End of Episode" = "Fin de l’épisode";
 "Turn Off Timer" = "Désactiver le minuteur";
+
+/* Playback on other devices */
+"Playing on %@" = "En lecture sur %@";
+"Paused on %@" = "En pause sur %@";
+"Resume Here" = "Reprendre ici";
+"Playback moved to %@" = "Lecture transférée vers %@";
+"That playback is no longer available." = "Cette lecture n’est plus disponible.";

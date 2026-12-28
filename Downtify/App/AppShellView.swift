@@ -240,13 +240,21 @@ struct PlaybackDock: View {
     @Binding var height: CGFloat
     @Environment(\.downtifyPalette) private var palette
     @Environment(\.openPlayerPanel) private var openPlayerPanel
+    @EnvironmentObject private var handoff: PlaybackHandoff
     @State private var showingNowPlaying = false
+
+    private var hasPlayer: Bool { playback.podcast != nil || playback.queue.current != nil }
 
     var body: some View {
         Group {
-            if playback.podcast != nil || playback.queue.current != nil {
-                MiniPlayerView(playback: playback) {
-                    if let openPlayerPanel { openPlayerPanel() } else { showingNowPlaying = true }
+            if hasPlayer || handoff.offer != nil || handoff.notice != nil {
+                VStack(spacing: DowntifyStyle.Space.small) {
+                    PlaybackHandoffRow(handoff: handoff)
+                    if hasPlayer {
+                        MiniPlayerView(playback: playback) {
+                            if let openPlayerPanel { openPlayerPanel() } else { showingNowPlaying = true }
+                        }
+                    }
                 }
                     .frame(maxWidth: 760)
                     .padding(.horizontal, palette.redesign("player") ? DowntifyStyle.Space.small : DowntifyStyle.Space.regular)
@@ -279,6 +287,54 @@ struct PlaybackDock: View {
                            close: { showingNowPlaying = false })
                 .presentationDragIndicator(.visible)
         }
+    }
+}
+
+/// Offers what plays on another device of the account, and says when playback moved.
+private struct PlaybackHandoffRow: View {
+    @ObservedObject var handoff: PlaybackHandoff
+    @Environment(\.downtifyPalette) private var palette
+
+    var body: some View {
+        if let notice = handoff.notice {
+            Text(notice)
+                .downtifyFont(.subheadline)
+                .frame(maxWidth: .infinity, minHeight: DowntifyStyle.minimumControlSize)
+                .modifier(HandoffCard())
+                .onAppear { AccessibilityNotification.Announcement(notice).post() }
+                .accessibilityIdentifier("handoff.notice")
+        } else if let offer = handoff.offer {
+            HStack(spacing: DowntifyStyle.Space.small) {
+                VStack(alignment: .leading, spacing: 2) {
+                    (offer.paused ? Text("Paused on \(offer.client)") : Text("Playing on \(offer.client)"))
+                        .downtifyFont(.caption)
+                        .foregroundStyle(DowntifyStyle.secondaryText)
+                    Text(verbatim: [offer.track.title, offer.track.artist].compactMap { $0 }.joined(separator: " – "))
+                        .downtifyFont(.subheadline)
+                        .lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                Button("Resume Here") { Task { await handoff.resume() } }
+                    .buttonStyle(.borderedProminent)
+                    .tint(palette.accent)
+                    .disabled(handoff.isResuming)
+                    .accessibilityIdentifier("handoff.resume")
+                Button { handoff.dismissOffer() } label: { Image(systemName: "xmark").downtifyControlTarget() }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Dismiss")
+            }
+            .modifier(HandoffCard())
+        }
+    }
+}
+
+private struct HandoffCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.leading, DowntifyStyle.Space.regular)
+            .padding(.vertical, 4)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 

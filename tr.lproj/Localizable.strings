@@ -839,3 +839,10 @@
 "End of Track" = "Şarkının sonunda";
 "End of Episode" = "Bölümün sonunda";
 "Turn Off Timer" = "Zamanlayıcıyı kapat";
+
+/* Playback on other devices */
+"Playing on %@" = "%@ üzerinde çalıyor";
+"Paused on %@" = "%@ üzerinde duraklatıldı";
+"Resume Here" = "Buradan devam et";
+"Playback moved to %@" = "Çalma %@ cihazına taşındı";
+"That playback is no longer available." = "Bu çalma artık kullanılamıyor.";

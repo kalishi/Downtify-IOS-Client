@@ -415,6 +415,15 @@ final class PlaybackController: ObservableObject {
         didSelect(autoplay: autoplay)
     }
 
+    /// Continues a queue started on another device, in its order and at its position.
+    func resume(_ tracks: [LibraryTrack], startingAt index: Int, at seconds: TimeInterval) {
+        guard !tracks.isEmpty else { return }
+        queue.setShuffle(false)
+        replaceQueue(tracks, startingAt: index, autoplay: false)
+        seek(to: seconds, checkpoint: false)
+        play()
+    }
+
     func append(_ tracks: [LibraryTrack]) { append(tracks.map(PlaybackItem.library)) }
 
     func append(_ items: [PlaybackItem]) {
@@ -1262,9 +1271,11 @@ final class PlaybackController: ObservableObject {
             libraryReportingActive = true
             switch phase {
             case .playing:
-                reporting?.publish(state: .playing, track: queue.current?.item.libraryTrack, duration: duration, position: position)
+                reporting?.publish(state: .playing, track: queue.current?.item.libraryTrack, duration: duration, position: position,
+                                   queue: PlaybackActivity.Queue(order: queue.order, currentID: queue.currentID))
             case .paused:
-                reporting?.publish(state: .paused, track: queue.current?.item.libraryTrack, duration: duration, position: position)
+                reporting?.publish(state: .paused, track: queue.current?.item.libraryTrack, duration: duration, position: position,
+                                   queue: PlaybackActivity.Queue(order: queue.order, currentID: queue.currentID))
             case .idle, .ended, .failed(_):
                 reporting?.publish(state: .stopped, track: nil, duration: nil, position: 0)
             case .loading, .buffering:

@@ -59,6 +59,7 @@ struct AppContainer {
     let spectrum: PlaybackSpectrumMonitor
     let artwork: ArtworkLoader
     let offlineDownloads: OfflineDownloads
+    let handoff: PlaybackHandoff
     let serverDownloadQueue: ServerDownloadQueue
     let serverDownloads: ServerDownloadPresentationModel
     let dataReset: AppDataReset
@@ -120,6 +121,8 @@ struct AppContainer {
         self.serverDownloads = serverDownloads
         serverDownloads.start()
         let listenOutbox = environment.outboxRoot.map { PlaybackListenOutbox(root: $0) } ?? .applicationSupport()
+        let reporting = PlaybackReporting(outbox: listenOutbox, defaults: environment.defaults,
+                                          verifySession: verifyPlaybackSession)
         let controller = PlaybackController(
             engine: AVPlaybackEngine(),
             resolver: environment.streamResolver
@@ -128,13 +131,18 @@ struct AppContainer {
             remote: SystemPlaybackRemoteControls(artworkProvider: AppNowPlayingArtworkProvider(artwork: artworkLoader)),
             store: PlaybackStateStore(defaults: environment.defaults), networkMonitor: SystemPlaybackNetworkMonitor(),
             cache: playbackCache, preloadCache: preloadCache,
-            reporting: PlaybackReporting(outbox: listenOutbox, defaults: environment.defaults,
-                                         verifySession: verifyPlaybackSession),
+            reporting: reporting,
             verifySession: verifyPlaybackSession
         )
         controller.lyricsTransport = environment.transport
         controller.savedLyrics = offlineDownloads
         playback = controller
+        let handoff = PlaybackHandoff(playback: controller, player: reporting.player,
+                                      api: PlaybackReportAPI(transport: environment.transport),
+                                      events: LibraryWebSocket(api: api), sessionUpdates: sessionUpdates,
+                                      library: { presentation.tracks })
+        self.handoff = handoff
+        handoff.start()
         let spectrum = PlaybackSpectrumMonitor()
         spectrum.onDemandChanged = { [weak controller] enabled in controller?.setAudioAnalysis(enabled) }
         self.spectrum = spectrum
@@ -148,7 +156,10 @@ struct AppContainer {
             repository: repository, events: LibraryWebSocket(api: api),
             sessionUpdates: sessionUpdates,
             verifySession: { try await connection.verifySession(expected: $0) },
-            didUpdate: { await presentation.syncDidUpdate(for: $0) },
+            didUpdate: {
+                await presentation.syncDidUpdate(for: $0)
+                handoff.libraryDidChange()
+            },
             didFail: { presentation.syncDidFail(for: $0, message: $1) },
             didChangeCollections: { await collections.refresh(for: $0) },
             didChangeMusicPolicy: { [weak catalogPresentation] session in
@@ -160,7 +171,8 @@ struct AppContainer {
             didChangeDownloadQueue: { [weak serverDownloads] session in
                 guard serverDownloads?.session == session else { return }
                 await serverDownloads?.queueDidChange()
-            }
+            },
+            didReceive: { handoff.receive($0, for: $1) }
         )
         dataReset = AppDataReset(
             sync: LibrarySyncReset(coordinator: librarySync, presentation: presentation),

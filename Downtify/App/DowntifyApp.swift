@@ -28,6 +28,7 @@ struct DowntifyApp: App {
                 .task { container.collections.start() }
                 .environmentObject(container.offlineDownloads)
                 .environmentObject(container.playback.nowPlaying)
+                .environmentObject(container.handoff)
                 .environmentObject(container.spectrum)
                 #if DEBUG
                 .overlay(alignment: .topLeading) {
@@ -39,6 +40,7 @@ struct DowntifyApp: App {
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             container.librarySync.setActive(phase == .active)
+            container.handoff.setForeground(phase == .active)
             container.collections.setActionsActive(phase == .active)
             if phase == .active {
                 container.offlineDownloads.observeSessions { try await container.connectionService.sessionUpdates() }

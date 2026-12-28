@@ -1196,6 +1196,82 @@ final class PlaybackTests: XCTestCase {
         XCTAssertTrue(try PlaybackListenOutbox(root: root).pending(for: scope).isEmpty)
     }
 
+    func testReportedQueueKeepsPlayOrderAroundTheCurrentSong() throws {
+        let entries = (0..<600).map { PlaybackQueueEntry(track: track("\($0)")) }
+        let queue = try XCTUnwrap(PlaybackActivity.Queue(order: entries, currentID: entries[300].id))
+        XCTAssertEqual(queue.items.count, 500)
+        XCTAssertEqual(queue.items[queue.index].trackID, "300")
+        let short = try XCTUnwrap(PlaybackActivity.Queue(order: Array(entries.prefix(3)), currentID: entries[2].id))
+        XCTAssertEqual(short.items.map(\.trackID), ["0", "1", "2"])
+        XCTAssertEqual(short.index, 2)
+        XCTAssertNil(PlaybackActivity.Queue(order: entries, currentID: nil))
+    }
+
+    func testRemotePlaybackPlanSkipsSongsThisLibraryDoesNotHave() throws {
+        let remote = try JSONDecoder().decode([RemotePlayback].self, from: Data(Self.remoteSessions().utf8))[0]
+        let all = ["a", "b", "c"].map(track)
+        XCTAssertEqual(remote.plan(in: all), .init(tracks: all, index: 1, position: 42))
+        XCTAssertEqual(remote.plan(in: [all[1], all[2]]), .init(tracks: [all[1], all[2]], index: 0, position: 42))
+        // The song itself is missing: the next one starts from its beginning.
+        XCTAssertEqual(remote.plan(in: [all[0], all[2]]), .init(tracks: [all[0], all[2]], index: 1, position: 0))
+        XCTAssertNil(remote.plan(in: [track("z")]))
+    }
+
+    @MainActor
+    func testResumingAnotherPlayerLoadsItsQueueAndPausesIt() async throws {
+        let sessions = StreamTestTransport.Response.json(Self.remoteSessions())
+        let transport = StreamTestTransport([.info(), sessions, .info(), sessions, .info(), .json(#"{"ok":true}"#)])
+        let fixture = PlaybackFixture()
+        await fixture.controller.updateSession(deviceSession()) { [] }
+        let library = ["a", "b", "c"].map(track)
+        let handoff = PlaybackHandoff(playback: fixture.controller, player: UUID(), api: .init(transport: transport),
+                                      events: HandoffTestEvents(), sessionUpdates: { AsyncStream { $0.finish() } },
+                                      library: { library })
+        handoff.setSession(deviceSession())
+        handoff.receive(.connected, for: deviceSession())
+        try await wait(until: { handoff.offer != nil })
+        XCTAssertEqual(handoff.offer?.client, "Firefox")
+
+        await handoff.resume()
+
+        XCTAssertEqual(fixture.controller.queue.order.compactMap(\.item.libraryTrack), library)
+        XCTAssertEqual(fixture.controller.queue.currentIndex, 1)
+        XCTAssertEqual(fixture.controller.position, 42)
+        XCTAssertTrue(fixture.controller.nowPlaying.isPlaying)
+        let requests = await transport.requests
+        let post = try XCTUnwrap(requests.last)
+        XCTAssertEqual(post.url?.path, "/music/api/playback/transfer")
+        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: XCTUnwrap(post.httpBody)), ["id": "device:web"])
+    }
+
+    @MainActor
+    func testTakeoverByAnotherDevicePausesOnlyThisPlayer() async throws {
+        let fixture = try await playingFixture([track("a")])
+        let player = UUID()
+        let events = HandoffTestEvents()
+        let handoff = PlaybackHandoff(playback: fixture.controller, player: player,
+                                      api: .init(transport: StreamTestTransport([])), events: events,
+                                      sessionUpdates: { AsyncStream { $0.finish() } }, library: { [] })
+        handoff.setSession(deviceSession())
+        handoff.receive(.playbackTransferred(player: "web", device: "Safari"), for: deviceSession())
+        XCTAssertTrue(fixture.controller.nowPlaying.isPlaying)
+
+        // In the background the library socket is closed, so the handoff follows takeovers on its own.
+        handoff.setForeground(false)
+        events.continuation.yield(.playbackTransferred(player: player.uuidString, device: "Firefox"))
+        try await wait(until: { !fixture.controller.nowPlaying.isPlaying })
+        XCTAssertNotNil(handoff.notice)
+        handoff.setForeground(true)
+    }
+
+    private static func remoteSessions() -> String {
+        """
+        [{"id":"device:web","player":"web","client":"Firefox","paused":false,"position":42,"current":false,
+          "track":{"track_id":"b","title":"B","artist":"Artist","file":"b.mp3"},
+          "queue":{"items":[{"track_id":"a"},{"track_id":"b"},{"track_id":"c"}],"index":1}}]
+        """
+    }
+
     @MainActor
     func testListeningCountsPlaybackAcrossPauseAndRestoreWithoutCountingSeekOrReplayingListen() async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -1741,6 +1817,15 @@ private actor NetworkPreemptionProbe {
 private actor ReadRanges {
     private(set) var values: [ClosedRange<Int64>] = []
     func record(_ range: ClosedRange<Int64>) { values.append(range) }
+}
+
+private struct HandoffTestEvents: LibraryEventStreaming {
+    private let stream: AsyncThrowingStream<LibraryLiveEvent, Error>
+    let continuation: AsyncThrowingStream<LibraryLiveEvent, Error>.Continuation
+
+    init() { (stream, continuation) = AsyncThrowingStream.makeStream() }
+
+    func events(for session: DeviceSession) async throws -> AsyncThrowingStream<LibraryLiveEvent, Error> { stream }
 }
 
 private actor StreamTestTransport: HTTPDataLoading {

@@ -829,3 +829,10 @@
 "End of Track" = "Ende des Titels";
 "End of Episode" = "Ende der Folge";
 "Turn Off Timer" = "Timer ausschalten";
+
+/* Playback on other devices */
+"Playing on %@" = "Wiedergabe auf %@";
+"Paused on %@" = "Pausiert auf %@";
+"Resume Here" = "Hier fortsetzen";
+"Playback moved to %@" = "Wiedergabe auf %@ übertragen";
+"That playback is no longer available." = "Diese Wiedergabe ist nicht mehr verfügbar.";

@@ -16,6 +16,7 @@ final class LibrarySyncCoordinator {
     private let didChangeCollections: @MainActor (DeviceSession) async -> Void
     private let didChangeMusicPolicy: @MainActor (DeviceSession) async -> Void
     private let didChangeDownloadQueue: @MainActor (DeviceSession) async -> Void
+    private let didReceive: @MainActor (LibraryLiveEvent, DeviceSession) -> Void
     private var isForeground = false
     private var foregroundTask: Task<Void, Never>?
 
@@ -28,6 +29,7 @@ final class LibrarySyncCoordinator {
         didChangeCollections: @escaping @MainActor (DeviceSession) async -> Void = { _ in },
         didChangeMusicPolicy: @escaping @MainActor (DeviceSession) async -> Void = { _ in },
         didChangeDownloadQueue: @escaping @MainActor (DeviceSession) async -> Void = { _ in },
+        didReceive: @escaping @MainActor (LibraryLiveEvent, DeviceSession) -> Void = { _, _ in },
         wait: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.repository = repository
@@ -40,6 +42,7 @@ final class LibrarySyncCoordinator {
         self.didChangeCollections = didChangeCollections
         self.didChangeMusicPolicy = didChangeMusicPolicy
         self.didChangeDownloadQueue = didChangeDownloadQueue
+        self.didReceive = didReceive
     }
 
     func setActive(_ active: Bool) {
@@ -99,8 +102,9 @@ final class LibrarySyncCoordinator {
                         connected = true
                         failures = 0
                     }
+                    didReceive(event, session)
                     // A successful reconnect closes the gap in events while the app was offline.
-                    if event != .collectionsChanged && event != .musicPolicyChanged && event != .downloadQueueChanged {
+                    if event == .connected || event == .libraryChanged {
                         await sync(session)
                     }
                     if event == .connected || event == .musicPolicyChanged {

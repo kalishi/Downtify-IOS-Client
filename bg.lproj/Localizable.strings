@@ -836,3 +836,10 @@
 "End of Track" = "Край на песента";
 "End of Episode" = "Край на епизода";
 "Turn Off Timer" = "Изключване на таймера";
+
+/* Playback on other devices */
+"Playing on %@" = "Възпроизвежда се на %@";
+"Paused on %@" = "На пауза на %@";
+"Resume Here" = "Продължи тук";
+"Playback moved to %@" = "Възпроизвеждането е прехвърлено на %@";
+"That playback is no longer available." = "Това възпроизвеждане вече не е налично.";

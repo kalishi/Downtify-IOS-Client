@@ -834,3 +834,10 @@
 "End of Track" = "End of Track";
 "End of Episode" = "End of Episode";
 "Turn Off Timer" = "Turn Off Timer";
+
+/* Playback on other devices */
+"Playing on %@" = "Playing on %@";
+"Paused on %@" = "Paused on %@";
+"Resume Here" = "Resume Here";
+"Playback moved to %@" = "Playback moved to %@";
+"That playback is no longer available." = "That playback is no longer available.";

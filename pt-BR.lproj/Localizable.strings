@@ -836,3 +836,10 @@
 "End of Track" = "Fim da música";
 "End of Episode" = "Fim do episódio";
 "Turn Off Timer" = "Desativar timer";
+
+/* Playback on other devices */
+"Playing on %@" = "Tocando em %@";
+"Paused on %@" = "Pausado em %@";
+"Resume Here" = "Continuar aqui";
+"Playback moved to %@" = "A reprodução passou para %@";
+"That playback is no longer available." = "Essa reprodução não está mais disponível.";
