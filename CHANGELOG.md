@@ -4,6 +4,17 @@ Historical record of Downtify iOS releases (version 0.1.2), newest first. Each b
 
 Builds 0.1.2-7 and earlier predate the curated release notes; their entries are reconstructed from git history.
 
+## 0.1.2 (23) — 2026-12-28
+
+Personal build.
+
+Release notes:
+- Continue here: pick up on your iPhone what plays on the web or another device, and playback pauses when another device takes over
+- Sleep timer: stop after 15, 30, 45 or 60 minutes with a fade, or at the end of the track
+- Lyrics and covers are saved with songs kept on this device, so they show offline
+- Songs your server already has are no longer downloaded twice; you can still add another copy
+- Adding an album no longer waits for the whole album before showing progress
+
 ## 0.1.2 (22) — 2026-12-15
 
 Release notes:
