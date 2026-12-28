@@ -43,6 +43,12 @@ struct MediaActionPresentation: Equatable {
     let accessibilityLabel: String
     let isEnabled: Bool
     let explanation: String?
+    /// When set, the button asks this question before it acts.
+    var confirmation: String? = nil
+
+    static var duplicateQuestion: String {
+        String(localized: "Your server already has this song. Download another copy?")
+    }
 
     static func library(_ state: ServerDownloadActionState, itemTitle t: String) -> Self {
         switch state {
@@ -62,6 +68,11 @@ struct MediaActionPresentation: Equatable {
             return Self(title: String(localized: "In Library"), systemImage: "checkmark.circle.fill",
                         accessibilityLabel: String(localized: "\(t) is in your Library"),
                         isEnabled: false, explanation: nil)
+        case .alreadyInLibrary:
+            return Self(title: String(localized: "Already in Library"), systemImage: "checkmark.circle",
+                        accessibilityLabel: String(localized: "\(t) is already in your Library"),
+                        isEnabled: true, explanation: nil,
+                        confirmation: duplicateQuestion)
         case .partiallyAccepted(let successful, let expected):
             return Self(title: String(localized: "\(successful) of \(expected) added to Library"),
                         systemImage: "checkmark.circle",
@@ -158,9 +169,12 @@ struct MediaActionButton: View {
     let presentation: MediaActionPresentation
     var style: Style = .icon
     let action: () -> Void
+    @State private var isConfirming = false
 
     var body: some View {
-        let button = Button(action: action) {
+        let button = Button {
+            if presentation.confirmation == nil { action() } else { isConfirming = true }
+        } label: {
             switch style {
             case .icon:
                 if let systemImage = presentation.systemImage {
@@ -178,10 +192,23 @@ struct MediaActionButton: View {
         }
         .disabled(!presentation.isEnabled)
         .accessibilityLabel(Text(verbatim: presentation.accessibilityLabel))
+        .duplicateConfirmation(presentation.confirmation, isPresented: $isConfirming, action: action)
         if let explanation = presentation.explanation {
             button.accessibilityHint(Text(verbatim: explanation))
         } else {
             button
+        }
+    }
+}
+
+extension View {
+    /// Asks before downloading another copy of a song the server already has.
+    func duplicateConfirmation(_ message: String?, isPresented: Binding<Bool>, action: @escaping () -> Void) -> some View {
+        alert("Already in Library", isPresented: isPresented) {
+            Button("Add Anyway", action: action)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(verbatim: message ?? "")
         }
     }
 }

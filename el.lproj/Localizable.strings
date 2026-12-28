@@ -823,3 +823,10 @@
 "On This Device can be browsed by artist, album and playlist" = "Το «Σε αυτή τη συσκευή» μπορεί να περιηγηθεί ανά καλλιτέχνη, άλμπουμ και λίστα αναπαραγωγής";
 "Library albums show the rest of the album, with Play Full Album and Add Missing" = "Τα άλμπουμ της βιβλιοθήκης δείχνουν το υπόλοιπο άλμπουμ, με Αναπαραγωγή όλου του άλμπουμ και Προσθήκη όσων λείπουν";
 "Covers you've seen are saved, so they appear again offline and after a restart" = "Τα εξώφυλλα που έχετε δει αποθηκεύονται, ώστε να εμφανίζονται ξανά εκτός σύνδεσης και μετά από επανεκκίνηση";
+
+/* Songs the server already has */
+"Already in Library" = "Ήδη στη βιβλιοθήκη";
+"%@ is already in your Library" = "Το %@ είναι ήδη στη βιβλιοθήκη σας";
+"Your server already has this song. Download another copy?" = "Ο διακομιστής σας έχει ήδη αυτό το τραγούδι. Λήψη άλλου αντιγράφου;";
+"Add Anyway" = "Προσθήκη ούτως ή άλλως";
+"Your server already has this song." = "Ο διακομιστής σας έχει ήδη αυτό το τραγούδι.";

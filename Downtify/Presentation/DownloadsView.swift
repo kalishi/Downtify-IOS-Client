@@ -691,7 +691,7 @@ struct DownloadsView: View {
                                 Image(systemName: selectedCatalogSongs.contains(song.id) ? "checkmark.circle.fill" : "circle")
                                     .downtifyFont(.title3)
                             }
-                            .disabled(!canRequest(rowState(song)))
+                            .disabled(!canSelect(song))
                             .accessibilityLabel(selectedCatalogSongs.contains(song.id) ? String(localized: "Deselect \(song.title)") : String(localized: "Select \(song.title)"))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(song.title).font(.subheadline.weight(.medium)).lineLimit(2)
@@ -711,11 +711,11 @@ struct DownloadsView: View {
                     }
                     if selectedCatalogSongs.count > 1 {
                         Button(String(localized: "Add Selected to Library"), systemImage: "plus.circle") {
-                            let selected = songs.filter { selectedCatalogSongs.contains($0.id) && canRequest(rowState($0)) }
+                            let selected = songs.filter { selectedCatalogSongs.contains($0.id) && canSelect($0) }
                             Task { await serverDownloads.requestBatch(songs: selected) }
                         }
                         .disabled(catalog.isLibraryOnly != false || !songs.contains {
-                            selectedCatalogSongs.contains($0.id) && canRequest(rowState($0))
+                            selectedCatalogSongs.contains($0.id) && canSelect($0)
                         })
                     }
                 }
@@ -774,9 +774,15 @@ struct DownloadsView: View {
         }
     }
 
+    /// Songs the server already has are left out of batches; adding another copy is confirmed one song at a time.
+    private func canSelect(_ song: CatalogSong) -> Bool {
+        let state = rowState(song)
+        return state != .alreadyInLibrary && canRequest(state)
+    }
+
     private func canRequest(_ state: ServerDownloadActionState) -> Bool {
         switch state {
-        case .idle, .failed: true
+        case .idle, .failed, .alreadyInLibrary: true
         case .submitting, .queued, .accepted, .partiallyAccepted, .outcomeUnknown: false
         }
     }
@@ -811,10 +817,14 @@ struct DownloadsView: View {
             return
         }
         do {
-            _ = try await queue.requestTrack(link: url, session: session)
+            let outcome = try await queue.requestTrack(link: url, session: session)
             link = ""
             await refreshQueue()
-            requestMessage = "Added to Library requests. The item will appear after library sync."
+            if case .alreadyInLibrary = outcome {
+                requestMessage = "Your server already has this song."
+            } else {
+                requestMessage = "Added to Library requests. The item will appear after library sync."
+            }
         } catch {
             requestMessage = "Could not add this to your Library. Check the link and connection."
         }

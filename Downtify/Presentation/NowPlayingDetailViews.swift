@@ -675,18 +675,24 @@ private struct LibraryRequestButton: View {
     let song: CatalogSong
     @ObservedObject var serverDownloads: ServerDownloadPresentationModel
     let enabled: Bool
+    @State private var isConfirming = false
 
     var body: some View {
         let state = serverDownloads.actionState(for: song)
         let presentation = MediaActionPresentation.library(state, itemTitle: song.title)
         Button {
-            Task { await serverDownloads.request(song: song) }
+            if presentation.confirmation == nil { request() } else { isConfirming = true }
         } label: {
             Image(systemName: presentation.systemImage ?? "hourglass").downtifyControlTarget()
         }
         .buttonStyle(.borderless)
         .disabled(!enabled || !presentation.isEnabled)
         .accessibilityLabel(presentation.accessibilityLabel)
+        .duplicateConfirmation(presentation.confirmation, isPresented: $isConfirming, action: request)
+    }
+
+    private func request() {
+        Task { await serverDownloads.request(song: song) }
     }
 }
 

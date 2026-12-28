@@ -53,11 +53,67 @@ struct ServerDownloadQueue {
         }
     }
 
+    /// A requested song the server left out because its library already has it.
+    struct OwnedSong: Decodable, Equatable, Sendable {
+        let inputIndex: Int?
+        let songID: String?
+        let filename: String?
+
+        enum CodingKeys: String, CodingKey { case inputIndex = "input_index", songID = "song_id", filename }
+    }
+
     struct BatchResponse: Decodable, Equatable {
         let jobIDs: [String]
         let count: Int
+        var alreadyInLibrary: [OwnedSong]? = nil
 
-        enum CodingKeys: String, CodingKey { case jobIDs = "job_ids", count }
+        enum CodingKeys: String, CodingKey {
+            case jobIDs = "job_ids", count
+            case alreadyInLibrary = "already_in_library"
+        }
+    }
+
+    /// The answer to a single-song request: a job or file name, or the copy the library already has.
+    enum TrackOutcome: Decodable, Equatable, Sendable {
+        case requested(String)
+        case alreadyInLibrary(filename: String?)
+
+        private enum CodingKeys: String, CodingKey { case status, filename }
+
+        init(from decoder: Decoder) throws {
+            if let value = try? decoder.singleValueContainer().decode(String.self) {
+                self = .requested(value)
+                return
+            }
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            guard try container.decode(String.self, forKey: .status) == "already_in_library" else {
+                throw DecodingError.dataCorruptedError(forKey: .status, in: container, debugDescription: "Unknown status")
+            }
+            self = .alreadyInLibrary(filename: try container.decodeIfPresent(String.self, forKey: .filename))
+        }
+    }
+
+    /// Servers that support `wait=false` answer at once with one job per track. Older ones answer
+    /// after every track finished, with the files by song ID.
+    enum AlbumOutcome: Decodable, Equatable, Sendable {
+        case queued(jobIDs: [String], alreadyInLibrary: [OwnedSong], trackCount: Int)
+        case finished([String: String])
+
+        private enum CodingKeys: String, CodingKey {
+            case jobIDs = "job_ids", trackCount = "track_count", alreadyInLibrary = "already_in_library"
+        }
+
+        init(from decoder: Decoder) throws {
+            if let files = try? decoder.singleValueContainer().decode([String: String].self) {
+                self = .finished(files)
+                return
+            }
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            let jobIDs = try container.decode([String].self, forKey: .jobIDs)
+            let owned = try container.decodeIfPresent([OwnedSong].self, forKey: .alreadyInLibrary) ?? []
+            self = .queued(jobIDs: jobIDs, alreadyInLibrary: owned,
+                           trackCount: try container.decodeIfPresent(Int.self, forKey: .trackCount) ?? jobIDs.count + owned.count)
+        }
     }
 
     var transport: any HTTPDataLoading = ConnectionHTTPTransport()
@@ -73,18 +129,27 @@ struct ServerDownloadQueue {
 
     /// Submits a pasted HTTP(S) link. The long server-side lookup is a single POST; callers must
     /// not automatically replay it after cancellation or timeout because the server may have queued it.
-    func requestTrack(link: URL, session: DeviceSession) async throws -> String {
+    func requestTrack(link: URL, session: DeviceSession) async throws -> TrackOutcome {
         guard ["https", "http"].contains(link.scheme?.lowercased() ?? ""),
               link.host != nil, link.user == nil, link.password == nil else { throw APIError.invalidAddress }
         return try await send("/api/download/url", method: "POST",
-                              query: [.init(name: "url", value: link.absoluteString)], timeout: 600, session: session)
+                              query: [.init(name: "url", value: link.absoluteString)],
+                              body: JSONEncoder().encode(["skip_if_in_library": true]), timeout: 600, session: session)
     }
 
     /// Sends the complete provider row as JSON. `CatalogSong.encode` emits its retained raw payload,
     /// including provider identifiers and fields not modeled by the app.
-    func requestTrack(song: CatalogSong, session: DeviceSession) async throws -> String {
+    /// `allowDuplicate` asks for a new copy of a song the library already has.
+    func requestTrack(song: CatalogSong, allowDuplicate: Bool = false, session: DeviceSession) async throws -> TrackOutcome {
         guard !song.url.isEmpty else { throw CatalogAPIError.invalidInput }
-        let body = try JSONEncoder().encode(song)
+        var body = try JSONEncoder().encode(song)
+        if !allowDuplicate {
+            guard var payload = try JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+                throw CatalogAPIError.invalidInput
+            }
+            payload["skip_if_in_library"] = true
+            body = try JSONSerialization.data(withJSONObject: payload)
+        }
         return try await send("/api/download/url", method: "POST",
                               query: [.init(name: "url", value: song.url)], body: body,
                               timeout: 600, session: session)
@@ -97,11 +162,13 @@ struct ServerDownloadQueue {
     }
 
     /// Album lookup is deliberately limited to the server's supported YouTube Music album URL forms.
-    /// The endpoint only reports successful items, so callers need an expected tracklist to infer partial completion.
-    func requestAlbum(url: String, session: DeviceSession) async throws -> [String: String] {
+    /// Older servers only report successful items, so callers need an expected tracklist to infer partial completion.
+    func requestAlbum(url: String, session: DeviceSession) async throws -> AlbumOutcome {
         guard Self.isYouTubeMusicAlbumURL(url) else { throw CatalogAPIError.invalidInput }
         return try await send("/api/download/album", method: "POST",
-                              query: [.init(name: "url", value: url)], timeout: 600, session: session)
+                              query: [.init(name: "url", value: url), .init(name: "wait", value: "false"),
+                                      .init(name: "skip_if_in_library", value: "true")],
+                              timeout: 600, session: session)
     }
 
     private struct BatchBody: Encodable {
@@ -117,6 +184,7 @@ struct ServerDownloadQueue {
             case playlistName = "playlist_name"
             case coverURL = "cover_url"
             case generateM3U = "generate_m3u"
+            case skipIfInLibrary = "skip_if_in_library"
         }
 
         init(songs: [CatalogSong], options: BatchOptions) {
@@ -134,6 +202,7 @@ struct ServerDownloadQueue {
             try container.encodeIfPresent(playlistName, forKey: .playlistName)
             try container.encodeIfPresent(coverURL, forKey: .coverURL)
             try container.encode(generateM3U, forKey: .generateM3U)
+            try container.encode(true, forKey: .skipIfInLibrary)
         }
     }
 

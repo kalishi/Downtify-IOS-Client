@@ -816,3 +816,10 @@
 "On This Device can be browsed by artist, album and playlist" = "„Auf diesem Gerät“ lässt sich nach Künstler, Album und Wiedergabeliste durchsuchen";
 "Library albums show the rest of the album, with Play Full Album and Add Missing" = "Alben in der Mediathek zeigen den Rest des Albums, mit „Ganzes Album abspielen“ und „Fehlende hinzufügen“";
 "Covers you've seen are saved, so they appear again offline and after a restart" = "Bereits angezeigte Cover werden gespeichert und erscheinen auch offline und nach einem Neustart";
+
+/* Songs the server already has */
+"Already in Library" = "Bereits in der Bibliothek";
+"%@ is already in your Library" = "%@ ist bereits in deiner Bibliothek";
+"Your server already has this song. Download another copy?" = "Dein Server hat diesen Titel bereits. Eine weitere Kopie laden?";
+"Add Anyway" = "Trotzdem hinzufügen";
+"Your server already has this song." = "Dein Server hat diesen Titel bereits.";

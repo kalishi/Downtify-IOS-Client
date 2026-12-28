@@ -206,8 +206,8 @@ final class OfflineDownloadsTests: XCTestCase {
         let queue = ServerDownloadQueue(transport: transport)
         let jobs = try await queue.jobs(session: session())
         XCTAssertEqual(jobs.first?.song.id, "queue-id")
-        let filename = try await queue.requestTrack(link: URL(string: "https://example.com/music?song=a+b&b=c")!, session: session())
-        XCTAssertEqual(filename, "file.mp3")
+        let outcome = try await queue.requestTrack(link: URL(string: "https://example.com/music?song=a+b&b=c")!, session: session())
+        XCTAssertEqual(outcome, .requested("file.mp3"))
         let requests = await transport.requests
         XCTAssertEqual(requests[3].url?.path, "/proxy/api/queue")
         XCTAssertEqual(requests[5].url?.path, "/proxy/api/download/url")

@@ -6,6 +6,8 @@ enum ServerDownloadActionState: Equatable, Sendable {
     case submitting
     case queued(jobID: String?)
     case accepted
+    /// The server skipped the request because its library already has this song.
+    case alreadyInLibrary
     case partiallyAccepted(successful: Int, expected: Int)
     case outcomeUnknown
     case failed(String)
@@ -23,6 +25,14 @@ final class ServerDownloadPresentationModel: ObservableObject {
     /// Song key -> most recent action key started for that song, so other catalog versions
     /// (remaster, compilation...) of the same song can read its live state.
     private var actionKeyBySongKey: [String: String] = [:]
+    /// Album action key -> the server jobs of its tracks, followed until all of them end.
+    private var albumJobs: [String: AlbumJobs] = [:]
+
+    private struct AlbumJobs {
+        let jobIDs: [String]
+        let ownedCount: Int
+        let trackCount: Int
+    }
 
     private let queue: ServerDownloadQueue
     private let sessionUpdates: @Sendable () async throws -> AsyncStream<DeviceSession?>
@@ -67,7 +77,7 @@ final class ServerDownloadPresentationModel: ObservableObject {
         let own = actionStates[song.id.description] ?? .idle
         switch own {
         case .submitting, .queued, .accepted: return own
-        case .idle, .failed, .outcomeUnknown, .partiallyAccepted:
+        case .idle, .failed, .outcomeUnknown, .partiallyAccepted, .alreadyInLibrary:
             return activeStateViaOtherVersion(of: song) ?? own
         }
     }
@@ -87,7 +97,7 @@ final class ServerDownloadPresentationModel: ObservableObject {
         let state = actionStates[otherKey] ?? .idle
         switch state {
         case .submitting, .queued, .accepted: return state
-        case .idle, .partiallyAccepted, .outcomeUnknown, .failed: return nil
+        case .idle, .partiallyAccepted, .outcomeUnknown, .failed, .alreadyInLibrary: return nil
         }
     }
 
@@ -96,14 +106,19 @@ final class ServerDownloadPresentationModel: ObservableObject {
         actionKeyBySongKey[songKey] = song.id.description
     }
 
+    /// Requesting a song reported as `.alreadyInLibrary` again asks for another copy; the button confirms that first.
     func request(song: CatalogSong) async {
         let key = song.id.description
+        let allowDuplicate = actionStates[key] == .alreadyInLibrary
         guard activeStateViaOtherVersion(of: song) == nil, beginAction(key: key), let active = session else { return }
         registerSongKey(for: song)
         do {
-            let jobID = try await queue.requestTrack(song: song, session: active)
+            let outcome = try await queue.requestTrack(song: song, allowDuplicate: allowDuplicate, session: active)
             guard isCurrent(active) else { return }
-            actionStates[key] = .queued(jobID: jobID)
+            switch outcome {
+            case .requested(let jobID): actionStates[key] = .queued(jobID: jobID)
+            case .alreadyInLibrary: actionStates[key] = .alreadyInLibrary
+            }
             await refreshQueue()
         } catch is CancellationError {
             guard isCurrent(active) else { return }
@@ -132,9 +147,12 @@ final class ServerDownloadPresentationModel: ObservableObject {
             let response = try await queue.requestBatch(songs: songs, options: options, session: active)
             guard isCurrent(active) else { return }
             let jobIDs = response.jobIDs
+            let owned = Set((response.alreadyInLibrary ?? []).compactMap(\.inputIndex)).intersection(keys.indices)
+            owned.forEach { actionStates[keys[$0]] = .alreadyInLibrary }
+            let requested = keys.indices.filter { !owned.contains($0) }.map { keys[$0] }
             // Fewer jobs than songs means the server took only some of them, and the response does not say which.
-            let complete = jobIDs.count >= keys.count
-            for (index, key) in keys.enumerated() {
+            let complete = jobIDs.count >= requested.count
+            for (index, key) in requested.enumerated() {
                 actionStates[key] = complete ? .queued(jobID: jobIDs[index]) : .outcomeUnknown
             }
             await refreshQueue()
@@ -154,17 +172,27 @@ final class ServerDownloadPresentationModel: ObservableObject {
         do {
             let response = try await queue.requestAlbum(url: url, session: active)
             guard isCurrent(active) else { return }
-            actionStates[key] = Self.albumOutcome(response: response, expected: expected)
-            if let expected {
-                let jobsByProviderID = response
-                for song in expected {
-                    let providerIDs = [song.youtubeID, song.songID, song.url].compactMap { $0 }
-                    if providerIDs.contains(where: { jobsByProviderID[$0] != nil }) {
-                        actionStates[song.id.description] = .accepted
-                        registerSongKey(for: song)
-                    } else {
-                        actionStates[song.id.description] = .failed("This album track was not queued.")
-                    }
+            let trackStates: [String: ServerDownloadActionState]
+            switch response {
+            case .finished(let files):
+                actionStates[key] = Self.albumOutcome(response: files, expected: expected)
+                trackStates = files.mapValues { _ in .accepted }
+            case .queued(let jobIDs, let owned, let trackCount):
+                albumJobs[key] = AlbumJobs(jobIDs: jobIDs, ownedCount: owned.count, trackCount: trackCount)
+                // An album the server has in full needs no "Add Anyway": it is simply in the library.
+                actionStates[key] = jobIDs.isEmpty ? (owned.isEmpty ? .outcomeUnknown : .accepted) : .queued(jobID: nil)
+                var states: [String: ServerDownloadActionState] = [:]
+                for song in owned { if let id = song.songID { states[id] = .alreadyInLibrary } }
+                for id in jobIDs { states[id] = .queued(jobID: id) }
+                trackStates = states
+            }
+            for song in expected ?? [] {
+                let providerIDs = [song.youtubeID, song.songID, song.url].compactMap { $0 }
+                if let state = providerIDs.lazy.compactMap({ trackStates[$0] }).first {
+                    actionStates[song.id.description] = state
+                    registerSongKey(for: song)
+                } else {
+                    actionStates[song.id.description] = .failed("This album track was not queued.")
                 }
             }
             await refreshQueue()
@@ -252,7 +280,7 @@ final class ServerDownloadPresentationModel: ObservableObject {
     private func canBeginAction(_ key: String) -> Bool {
         switch actionStates[key] ?? .idle {
         case .submitting, .queued, .accepted, .partiallyAccepted, .outcomeUnknown: false
-        case .idle, .failed: true
+        case .idle, .failed, .alreadyInLibrary: true
         }
     }
 
@@ -272,6 +300,7 @@ final class ServerDownloadPresentationModel: ObservableObject {
         queueError = nil
         actionStates = [:]
         actionKeyBySongKey = [:]
+        albumJobs = [:]
         guard newSession != nil else { return }
         Task { await refreshQueue() }
     }
@@ -302,13 +331,32 @@ final class ServerDownloadPresentationModel: ObservableObject {
 
     private func reconcileActions(with jobs: [ServerDownloadQueue.Job]) {
         for key in Array(actionStates.keys) {
-            guard actionStates[key] != .submitting else { continue }
+            // A finished job of an earlier request must not hide that the server skipped this one.
+            guard actionStates[key] != .submitting, actionStates[key] != .alreadyInLibrary else { continue }
             let matches = jobs.filter { job in
                 guard let id = job.song.id else { return false }
                 return key == "library:\(id)" || key.hasSuffix(":\(id)")
             }
             if let state = Self.reconciledState(for: matches) { actionStates[key] = state }
         }
+        for (key, album) in albumJobs where !album.jobIDs.isEmpty {
+            guard let state = Self.albumState(jobIDs: album.jobIDs, ownedCount: album.ownedCount,
+                                              trackCount: album.trackCount, jobs: jobs) else { continue }
+            actionStates[key] = state
+            if case .queued = state { continue }
+            albumJobs[key] = nil
+        }
+    }
+
+    /// Nil until the server queue lists any of the album's jobs.
+    static func albumState(jobIDs: [String], ownedCount: Int, trackCount: Int,
+                           jobs: [ServerDownloadQueue.Job]) -> ServerDownloadActionState? {
+        let ids = Set(jobIDs)
+        let states = jobs.filter { ids.contains($0.id) }.compactMap { reconciledState(for: [$0]) }
+        guard !states.isEmpty else { return nil }
+        if states.contains(where: { if case .queued = $0 { true } else { false } }) { return .queued(jobID: nil) }
+        let successful = states.filter { $0 == .accepted }.count + ownedCount
+        return successful >= trackCount ? .accepted : .partiallyAccepted(successful: successful, expected: trackCount)
     }
 
     /// The server filename of the finished job this action key reconciles to,

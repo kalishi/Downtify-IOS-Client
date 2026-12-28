@@ -146,6 +146,10 @@ final class Issue27CaptureTests: XCTestCase {
 
     // MARK: c/d/e. Album actions -> requestAlbum(url:expected:)
 
+    private func albumQuery(_ url: String) -> [String: String] {
+        ["url": url, "wait": "false", "skip_if_in_library": "true"]
+    }
+
     func testSearchAlbumRow_YouTubeMusicBrowseURL_sendsOnlyAlbumURLQueryNoBody() async throws {
         let t = RecordingTransport(routes: routes(extra: ["/api/download/album": #"{"yt-1":"j1"}"#]))
         let (model, c) = await makeModel(t)
@@ -154,7 +158,7 @@ final class Issue27CaptureTests: XCTestCase {
         let r = try only(t)
         XCTAssertEqual(r.method, "POST")
         XCTAssertEqual(r.path, "/api/download/album")
-        XCTAssertEqual(r.query, ["url": Self.ytAlbumURL])
+        XCTAssertEqual(r.query, albumQuery(Self.ytAlbumURL))
         XCTAssertNil(r.body, "album request carries no body: no track list, no artist, no album id")
         t.log("search-album-row/ytm-browse", r)
         c.finish()
@@ -169,7 +173,7 @@ final class Issue27CaptureTests: XCTestCase {
         await model.requestAlbum(url: Self.ytAlbumPlaylistURL, expected: expected)
         let r = try only(t)
         XCTAssertEqual(r.path, "/api/download/album")
-        XCTAssertEqual(r.query, ["url": Self.ytAlbumPlaylistURL])
+        XCTAssertEqual(r.query, albumQuery(Self.ytAlbumPlaylistURL))
         XCTAssertNil(r.body)
         XCTAssertEqual(model.actionState(forAlbumURL: Self.ytAlbumPlaylistURL), .accepted)
         t.log("albums-in-this-link/ytm-playlist", r)
@@ -182,7 +186,7 @@ final class Issue27CaptureTests: XCTestCase {
         let (model, c) = await makeModel(t)
         await model.requestAlbum(url: Self.ytAlbumURL)
         let r = try only(t)
-        XCTAssertEqual(r.query, ["url": Self.ytAlbumURL])
+        XCTAssertEqual(r.query, albumQuery(Self.ytAlbumURL))
         XCTAssertNil(r.body)
         XCTAssertEqual(model.actionState(forAlbumURL: Self.ytAlbumURL), .outcomeUnknown)
         t.log("downloads-album/ytm-browse", r)
@@ -272,7 +276,7 @@ final class Issue27CaptureTests: XCTestCase {
         let (model, c) = await makeModel(t)
         await model.requestBatch(songs: tracks)
         let r = try only(t)
-        XCTAssertEqual(Set(r.json.keys), ["songs", "generate_m3u"])
+        XCTAssertEqual(Set(r.json.keys), ["songs", "generate_m3u", "skip_if_in_library"])
         c.finish()
     }
 }

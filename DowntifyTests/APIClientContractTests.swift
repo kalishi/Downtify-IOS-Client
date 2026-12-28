@@ -524,9 +524,9 @@ final class ServerDownloadQueueTests: XCTestCase {
         let session = makeSession()
         let song = try decodeSong(#"{"source":"text_search","song_id":"search-42","name":"Roads","artists":["Portishead"],"track_number":3,"duration":305,"url":"downtify-search:search-42","download_by_metadata":true,"provider_extra":{"rank":7}}"#)
 
-        let id = try await ServerDownloadQueue(transport: loader).requestTrack(song: song, session: session)
+        let outcome = try await ServerDownloadQueue(transport: loader).requestTrack(song: song, session: session)
 
-        XCTAssertEqual(id, "job-1")
+        XCTAssertEqual(outcome, .requested("job-1"))
         let request = try XCTUnwrap(loader.requests.last)
         XCTAssertEqual(request.url?.path, "/music/api/download/url")
         let queryItems = try XCTUnwrap(URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false)?.queryItems)
@@ -541,6 +541,29 @@ final class ServerDownloadQueueTests: XCTestCase {
         XCTAssertEqual(json["track_number"] as? Int, 3)
         XCTAssertEqual(json["download_by_metadata"] as? Bool, true)
         XCTAssertEqual((json["provider_extra"] as? [String: Any])?["rank"] as? Int, 7)
+        XCTAssertEqual(json["skip_if_in_library"] as? Bool, true)
+    }
+
+    func testTrackRequestReportsTheCopyTheServerAlreadyHas() async throws {
+        let owned = #"{"status":"already_in_library","filename":"Portishead - Roads.mp3","match":"song_key"}"#
+        let loader = QueueContractLoader(responses: [serverInfo, owned])
+        let song = try decodeSong(#"{"source":"youtube","song_id":"yt-1","name":"Roads","artists":["Portishead"],"url":"https://music.youtube.com/watch?v=yt-1"}"#)
+
+        let outcome = try await ServerDownloadQueue(transport: loader).requestTrack(song: song, session: makeSession())
+
+        XCTAssertEqual(outcome, .alreadyInLibrary(filename: "Portishead - Roads.mp3"))
+    }
+
+    func testAllowingADuplicateLeavesOutTheSkipFlag() async throws {
+        let loader = QueueContractLoader(responses: [serverInfo, #""job-1""#])
+        let song = try decodeSong(#"{"source":"youtube","song_id":"yt-1","name":"Roads","artists":["Portishead"],"url":"https://music.youtube.com/watch?v=yt-1"}"#)
+
+        _ = try await ServerDownloadQueue(transport: loader).requestTrack(song: song, allowDuplicate: true, session: makeSession())
+
+        let body = try XCTUnwrap(loader.requests.last?.httpBody)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertNil(json["skip_if_in_library"])
+        XCTAssertEqual(json["song_id"] as? String, "yt-1")
     }
 
     func testBatchRequestEncodesOptionsAndRawCatalogSongs() async throws {
@@ -562,6 +585,7 @@ final class ServerDownloadQueueTests: XCTestCase {
         XCTAssertEqual(json["playlist_name"] as? String, options.playlistName)
         XCTAssertEqual(json["cover_url"] as? String, options.coverURL)
         XCTAssertEqual(json["generate_m3u"] as? Bool, true)
+        XCTAssertEqual(json["skip_if_in_library"] as? Bool, true)
         let sentSongs = try XCTUnwrap(json["songs"] as? [[String: Any]])
         XCTAssertEqual(sentSongs.count, 2)
         XCTAssertEqual(sentSongs[0]["youtube_id"] as? String, "yt-1")
@@ -574,11 +598,25 @@ final class ServerDownloadQueueTests: XCTestCase {
 
         let response = try await ServerDownloadQueue(transport: loader).requestAlbum(url: url, session: makeSession())
 
-        XCTAssertEqual(response, ["yt-1": "queued"])
+        XCTAssertEqual(response, .finished(["yt-1": "queued"]))
         let request = try XCTUnwrap(loader.requests.last)
         XCTAssertEqual(request.url?.path, "/music/api/download/album")
-        XCTAssertEqual(URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false)?.queryItems?.first?.value, url)
+        let query = URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false)?.queryItems
+        XCTAssertEqual(query, [.init(name: "url", value: url), .init(name: "wait", value: "false"),
+                               .init(name: "skip_if_in_library", value: "true")])
         XCTAssertFalse(ServerDownloadQueue.isYouTubeMusicAlbumURL("https://music.youtube.com/watch?v=abc"))
+    }
+
+    func testAlbumRequestDecodesTheImmediateAnswerWithJobsAndOwnedSongs() async throws {
+        let answer = #"{"album":"Dummy","album_artist":"Portishead","track_count":3,"job_ids":["yt-1","yt-2"],"already_in_library":[{"input_index":2,"song_id":"yt-3","filename":"Roads.mp3","match":"song_key"}]}"#
+        let loader = QueueContractLoader(responses: [serverInfo, answer])
+
+        let response = try await ServerDownloadQueue(transport: loader)
+            .requestAlbum(url: "https://music.youtube.com/browse/MPREb_abc-123", session: makeSession())
+
+        XCTAssertEqual(response, .queued(jobIDs: ["yt-1", "yt-2"],
+                                         alreadyInLibrary: [.init(inputIndex: 2, songID: "yt-3", filename: "Roads.mp3")],
+                                         trackCount: 3))
     }
 
     func testCancellationDuringServerInfoDoesNotSendDownloadMutation() async throws {

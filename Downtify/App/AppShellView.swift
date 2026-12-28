@@ -674,6 +674,8 @@ private struct NowPlayingView: View {
     @State private var artworkTint: Color?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showingPlaylistPicker = false
+    /// The song waiting for "Add Anyway" because the server already has a copy.
+    @State private var duplicateRequest: CatalogSong?
     @State private var confirmation: String?
     @State private var confirmationCount = 0
     @AppStorage("debug.networkOverlay.enabled") private var networkOverlayEnabled = false
@@ -829,6 +831,12 @@ private struct NowPlayingView: View {
                     Button(target.name) { path.append(.artist(target)) }
                 }
             }
+        }
+        .duplicateConfirmation(MediaActionPresentation.duplicateQuestion,
+                               isPresented: Binding(get: { duplicateRequest != nil },
+                                                    set: { if !$0 { duplicateRequest = nil } })) { [duplicateRequest] in
+            guard let duplicateRequest else { return }
+            Task { await serverDownloads.request(song: duplicateRequest) }
         }
         .sheet(isPresented: $showingQueue) {
             PlaybackQueueSheet(playback: playback)
@@ -1164,6 +1172,14 @@ private struct NowPlayingView: View {
             .contentShape(Rectangle())
     }
 
+    private func requestLibraryAdd(_ song: CatalogSong, presentation: MediaActionPresentation) {
+        if presentation.confirmation == nil {
+            Task { await serverDownloads.request(song: song) }
+        } else {
+            duplicateRequest = song
+        }
+    }
+
     /// Everything the standard player's action row offers.
     @ViewBuilder
     private var iAmpOptionsMenu: some View {
@@ -1178,7 +1194,7 @@ private struct NowPlayingView: View {
                 .disabled(!playlistPresentation.isEnabled)
             if let libraryAction = libraryPresentation, let song = item?.catalogSong {
                 Button(libraryAction.title, systemImage: libraryAction.systemImage ?? "hourglass") {
-                    Task { await serverDownloads.request(song: song) }
+                    requestLibraryAdd(song, presentation: libraryAction)
                 }
                 .disabled(!libraryAction.isEnabled)
             }
@@ -1502,7 +1518,7 @@ private struct NowPlayingView: View {
                 NowPlayingActionButton(title: libraryAction.title,
                                        systemImage: libraryAction.systemImage ?? "hourglass") {
                     guard item?.catalogSong?.id == song.id, libraryPresentation?.isEnabled == true else { return }
-                    Task { await serverDownloads.request(song: song) }
+                    requestLibraryAdd(song, presentation: libraryAction)
                 }
                 .disabled(!libraryAction.isEnabled)
                 .accessibilityLabel(Text(verbatim: libraryAction.accessibilityLabel))

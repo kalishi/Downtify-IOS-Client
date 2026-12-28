@@ -823,3 +823,10 @@
 "On This Device can be browsed by artist, album and playlist" = "„На това устройство“ може да се разглежда по изпълнител, албум и плейлист";
 "Library albums show the rest of the album, with Play Full Album and Add Missing" = "Албумите в библиотеката показват останалата част от албума с „Пусни целия албум“ и „Добави липсващите“";
 "Covers you've seen are saved, so they appear again offline and after a restart" = "Обложките, които сте виждали, се запазват и се показват отново офлайн и след рестартиране";
+
+/* Songs the server already has */
+"Already in Library" = "Вече е в библиотеката";
+"%@ is already in your Library" = "%@ вече е във вашата библиотека";
+"Your server already has this song. Download another copy?" = "Сървърът ви вече има тази песен. Да се изтегли ли още едно копие?";
+"Add Anyway" = "Добавяне въпреки това";
+"Your server already has this song." = "Сървърът ви вече има тази песен.";

@@ -1090,6 +1090,52 @@ final class LibraryPresentationModelTests: XCTestCase {
         continuation.finish()
     }
 
+    func testOwnedSongIsReportedThenRequestedAgainWithoutTheSkipFlag() async throws {
+        let owned = #"{"status":"already_in_library","filename":"Creep.mp3","match":"song_key"}"#
+        let (model, transport, continuation) = await makeRecordingModel(urlBody: owned)
+        let song = try versionSong(id: "o1", title: "Creep", artist: "Radiohead")
+
+        await model.request(song: song)
+        XCTAssertEqual(model.actionState(for: song), .alreadyInLibrary)
+        XCTAssertNotNil(MediaActionPresentation.library(model.actionState(for: song), itemTitle: "Creep").confirmation)
+        await model.request(song: song)
+
+        let flags = try transport.posts.filter { $0.path.hasSuffix("/api/download/url") }.map { post in
+            try XCTUnwrap(JSONSerialization.jsonObject(with: post.body) as? [String: Any])["skip_if_in_library"] as? Bool
+        }
+        XCTAssertEqual(flags, [true, nil])
+        continuation.finish()
+    }
+
+    func testBatchKeepsJobIDsAlignedWhenTheServerSkipsOwnedSongs() async throws {
+        let body = #"{"job_ids":["j-a","j-c"],"count":2,"already_in_library":[{"input_index":1,"song_id":"b2","filename":"Nude.mp3","match":"catalog_id"}]}"#
+        let (model, _, continuation) = await makeRecordingModel(batchBody: body)
+        let first = try versionSong(id: "b1", title: "Creep", artist: "Radiohead")
+        let owned = try versionSong(id: "b2", title: "Nude", artist: "Radiohead")
+        let last = try versionSong(id: "b3", title: "Lucky", artist: "Radiohead")
+
+        await model.requestBatch(songs: [first, owned, last])
+
+        XCTAssertEqual(model.actionStates[first.id.description], .queued(jobID: "j-a"))
+        XCTAssertEqual(model.actionStates[owned.id.description], .alreadyInLibrary)
+        XCTAssertEqual(model.actionStates[last.id.description], .queued(jobID: "j-c"))
+        continuation.finish()
+    }
+
+    func testAlbumStateFollowsItsJobs() throws {
+        func jobs(_ statuses: [String]) throws -> [ServerDownloadQueue.Job] {
+            let rows = statuses.enumerated().map { jobJSON(songID: "a\($0.offset)", status: $0.element, filename: "f.mp3") }
+            return try JSONDecoder().decode([ServerDownloadQueue.Job].self, from: Data("[\(rows.joined(separator: ","))]".utf8))
+        }
+        func state(_ statuses: [String]) throws -> ServerDownloadActionState? {
+            ServerDownloadPresentationModel.albumState(jobIDs: ["a0", "a1"], ownedCount: 1, trackCount: 3, jobs: try jobs(statuses))
+        }
+        XCTAssertNil(try state([]))
+        XCTAssertEqual(try state(["done", "downloading"]), .queued(jobID: nil))
+        XCTAssertEqual(try state(["done", "done"]), .accepted)
+        XCTAssertEqual(try state(["done", "error"]), .partiallyAccepted(successful: 2, expected: 3))
+    }
+
     func testSongsWithEmptyArtistAreNeverGrouped() async throws {
         let (model, transport, continuation) = await makeRecordingModel()
         let first = try versionSong(id: "e1", title: "Intro", artist: "")
@@ -1128,13 +1174,14 @@ final class LibraryPresentationModelTests: XCTestCase {
         return try JSONDecoder().decode(CatalogSong.self, from: Data(json.utf8))
     }
 
-    private func makeRecordingModel(postStatuses: [Int] = [], batchBody: String = #"{"job_ids":["j-1"],"count":1}"#)
+    private func makeRecordingModel(postStatuses: [Int] = [], batchBody: String = #"{"job_ids":["j-1"],"count":1}"#,
+                                    urlBody: String = #""job-1""#)
         async -> (ServerDownloadPresentationModel, RecordingQueueTransport, AsyncStream<DeviceSession?>.Continuation) {
         let transport = RecordingQueueTransport(routes: [
             "/api/server/info": #"{"product":"Downtify","api_version":1,"server_id":"server"}"#,
             "/api/queue": "[]",
             "/api/queue/state": #"{"paused":false,"state":"idle","active":0}"#,
-            "/api/download/url": #""job-1""#,
+            "/api/download/url": urlBody,
             "/api/download/batch": batchBody
         ], postStatuses: postStatuses)
         let (updates, continuation) = AsyncStream<DeviceSession?>.makeStream()
