@@ -1,0 +1,36 @@
+name: Personal build tests
+
+on:
+  push:
+    branches: ['perso/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-perso-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: Unit tests
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check translations
+        run: python3 scripts/check_localization_parity.py
+      - name: Select iPhone simulator
+        run: python3 scripts/ci_simulator_destination.py iPhone 26.2
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project Downtify.xcodeproj -scheme Downtify \
+            -destination "$DOWNTIFY_SIM_DESTINATION" -only-testing:DowntifyTests \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|failed|\*\* |Executed" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" test.log
