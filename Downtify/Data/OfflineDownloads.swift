@@ -52,8 +52,16 @@ protocol OfflinePlaybackProviding: AnyObject {
     func offlineStream(trackID: String, session: DeviceSession) -> PlaybackStream?
 }
 
+/// Lyrics saved with the songs on this device.
 @MainActor
-final class OfflineDownloads: ObservableObject, OfflinePlaybackProviding {
+protocol OfflineLyricsStoring: AnyObject {
+    func savedLyrics(trackID: String, session: DeviceSession) -> TrackLyrics?
+    /// Does nothing when the song is not saved on this device.
+    func saveLyrics(_ lyrics: TrackLyrics, trackID: String, session: DeviceSession)
+}
+
+@MainActor
+final class OfflineDownloads: ObservableObject, OfflinePlaybackProviding, OfflineLyricsStoring {
     static let backgroundIdentifier = "app.downtify.ios.offline"
     static let live = OfflineDownloads()
 
@@ -69,6 +77,7 @@ final class OfflineDownloads: ObservableObject, OfflinePlaybackProviding {
     private var jobs: [UUID: URLSessionDownloadTask] = [:]
     private var transferLeases: [UUID: UUID] = [:]
     private var preparations: [UUID: Task<Void, Never>] = [:]
+    private var extrasTask: Task<Void, Never>?
     private var observation: Task<Void, Never>?
     private var lastProgressSave = Date.distantPast
     private var backgroundCompletion: (() -> Void)?
@@ -112,6 +121,8 @@ final class OfflineDownloads: ObservableObject, OfflinePlaybackProviding {
     var wifiOnly = false
     var byteLimit: Int64?
     var verifySession: ((DeviceSession) async -> Void)?
+    /// Loads the lyrics and cover saved with each song; nil saves audio only.
+    var extras: (any OfflineExtrasFetching)?
 
     func observeSessions(_ updates: @escaping () async throws -> AsyncStream<DeviceSession?>) {
         guard observation == nil else { return }
@@ -128,6 +139,10 @@ final class OfflineDownloads: ObservableObject, OfflinePlaybackProviding {
     func setSession(_ session: DeviceSession?) {
         let previous = self.session
         self.session = session
+        if previous != session {
+            extrasTask?.cancel()
+            extrasTask = nil
+        }
         guard openStore() else { return }
         // Scope includes the paired device, so a new pairing never inherits files from a revoked session.
         let scope = session.map(OfflineDownload.Scope.init)
@@ -162,6 +177,7 @@ final class OfflineDownloads: ObservableObject, OfflinePlaybackProviding {
             Task { @MainActor in
                 self?.reattach(tasks, previouslyPending: pending)
                 self?.reconnecting = false
+                self?.saveMissingExtras()
             }
         }
     }
@@ -233,11 +249,102 @@ final class OfflineDownloads: ObservableObject, OfflinePlaybackProviding {
         }
     }
 
+    // MARK: Lyrics and covers
+
+    /// Kept next to the audio as `<record id>.<extra>`, so they share the song's lifetime. An empty file means
+    /// the server had none when the song was saved.
+    private enum Extra: String, CaseIterable { case lyrics, cover }
+
+    func savedLyrics(trackID: String, session: DeviceSession) -> TrackLyrics? {
+        savedExtra(.lyrics, trackID: trackID, session: session)
+            .flatMap { try? JSONDecoder().decode(TrackLyrics.self, from: $0) }
+    }
+
+    func saveLyrics(_ lyrics: TrackLyrics, trackID: String, session: DeviceSession) {
+        guard let record = readyRecord(trackID: trackID, session: session) else { return }
+        try? write(lyrics.hasContent ? JSONEncoder().encode(lyrics) : Data(), as: .lyrics, for: record)
+    }
+
+    func savedCover(trackID: String, session: DeviceSession) -> Data? {
+        savedExtra(.cover, trackID: trackID, session: session)
+    }
+
+    /// Loads the lyrics and cover of saved songs that lack them, one song at a time: after a download, and for
+    /// songs saved by an earlier version. Stops when the server cannot be reached; the next reconnect tries again.
+    private func saveMissingExtras() {
+        guard let extras, extrasTask == nil, let session, openStore() else { return }
+        extrasTask = Task { [weak self] in
+            var skipped: Set<UUID> = []
+            while !Task.isCancelled, let self, let record = self.nextWithoutExtras(skipping: skipped) {
+                do {
+                    try await self.fetchExtras(of: record, with: extras, session: session)
+                } catch APIError.httpStatus(let status, _) where status != 401 {
+                    skipped.insert(record.id)
+                } catch is EncodingError {
+                    skipped.insert(record.id)
+                } catch APIError.decodingFailure {
+                    skipped.insert(record.id)
+                } catch {
+                    break
+                }
+            }
+            if !Task.isCancelled { self?.extrasTask = nil }
+        }
+    }
+
+    private func nextWithoutExtras(skipping skipped: Set<UUID>) -> OfflineDownload? {
+        currentDownloads.first { record in
+            record.state == .ready && !skipped.contains(record.id)
+                && Extra.allCases.contains { !FileManager.default.fileExists(atPath: extraURL($0, record).path) }
+        }
+    }
+
+    private func fetchExtras(of record: OfflineDownload, with extras: any OfflineExtrasFetching,
+                             session: DeviceSession) async throws {
+        for extra in Extra.allCases where !FileManager.default.fileExists(atPath: extraURL(extra, record).path) {
+            let data: Data
+            switch extra {
+            case .lyrics:
+                let lyrics = try await extras.lyrics(for: record.track, session: session, wifiOnly: wifiOnly)
+                data = try lyrics.flatMap { $0.hasContent ? try JSONEncoder().encode($0) : nil } ?? Data()
+            case .cover:
+                let cover = try await extras.cover(for: record.track, session: session, wifiOnly: wifiOnly)
+                data = cover.flatMap { UIImage(data: $0) == nil ? nil : $0 } ?? Data()
+            }
+            try Task.checkCancellation()
+            // The song may have been deleted while its extras were loading.
+            guard currentIndex(record.id) != nil else { return }
+            try write(data, as: extra, for: record)
+        }
+    }
+
+    private func readyRecord(trackID: String, session: DeviceSession) -> OfflineDownload? {
+        guard openStore() else { return nil }
+        return records.first { $0.track.id == trackID && $0.scope == .init(session) && $0.state == .ready }
+    }
+
+    private func savedExtra(_ extra: Extra, trackID: String, session: DeviceSession) -> Data? {
+        guard let record = readyRecord(trackID: trackID, session: session),
+              let data = try? Data(contentsOf: extraURL(extra, record)), !data.isEmpty else { return nil }
+        return data
+    }
+
+    private func write(_ data: Data, as extra: Extra, for record: OfflineDownload) throws {
+        try data.write(to: extraURL(extra, record), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    private func extraURL(_ extra: Extra, _ record: OfflineDownload) -> URL {
+        directory.appending(path: record.id.uuidString).appendingPathExtension(extra.rawValue)
+    }
+
     private func start(_ track: LibraryTrack, quality: PlaybackQuality, session: DeviceSession,
                        replacing oldID: UUID? = nil) throws -> UUID {
         let previous = records
         let id = UUID()
-        if let oldID { records.removeAll { $0.id == oldID } }
+        if let oldID {
+            records.filter { $0.id == oldID }.forEach(removeExtras)
+            records.removeAll { $0.id == oldID }
+        }
         records.append(OfflineDownload(id: id, track: track, scope: .init(session), requestedQuality: quality))
         do { try writeManifest() } catch {
             records = previous
@@ -378,6 +485,7 @@ final class OfflineDownloads: ObservableObject, OfflinePlaybackProviding {
             records[index].state = .ready
             records[index].receivedBytes = media.length
             save()
+            saveMissingExtras()
         } catch {
             markFailed(id, Self.failure(error))
         }
@@ -428,6 +536,8 @@ final class OfflineDownloads: ObservableObject, OfflinePlaybackProviding {
         for id in ids { stop(id) }
         // Clearing records first makes late delegate callbacks (`finish`, `completed`, `progress`) no-ops.
         records = []
+        extrasTask?.cancel()
+        extrasTask = nil
         guard openStore() else { throw storageFailure ?? OfflineDownloadFailure.fileSystem }
         // Cancel background transfers that were never re-adopted, so none can finish and write a file back.
         for session in [background, foreground] {
@@ -527,7 +637,12 @@ final class OfflineDownloads: ObservableObject, OfflinePlaybackProviding {
         return directory.appending(path: record.id.uuidString).appendingPathExtension(ext)
     }
 
+    private func removeExtras(_ record: OfflineDownload) {
+        Extra.allCases.forEach { try? FileManager.default.removeItem(at: extraURL($0, record)) }
+    }
+
     private func removeFile(_ record: OfflineDownload) throws {
+        removeExtras(record)
         guard let url = fileURL(record) else { return }
         do {
             try FileManager.default.removeItem(at: url)

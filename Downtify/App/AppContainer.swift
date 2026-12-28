@@ -112,6 +112,8 @@ struct AppContainer {
             offlineDownloads = .live
         }
         offlineDownloads.verifySession = verifyPlaybackSession
+        offlineDownloads.extras = OfflineExtrasAPI(transport: environment.transport)
+        artworkLoader.savedCover = { [weak offlineDownloads] in offlineDownloads?.savedCover(trackID: $0, session: $1) }
         let serverDownloadQueue = ServerDownloadQueue(transport: environment.transport, verifySession: verifyPlaybackSession)
         self.serverDownloadQueue = serverDownloadQueue
         let serverDownloads = ServerDownloadPresentationModel(queue: serverDownloadQueue, sessionUpdates: sessionUpdates)
@@ -131,6 +133,7 @@ struct AppContainer {
             verifySession: verifyPlaybackSession
         )
         controller.lyricsTransport = environment.transport
+        controller.savedLyrics = offlineDownloads
         playback = controller
         let spectrum = PlaybackSpectrumMonitor()
         spectrum.onDemandChanged = { [weak controller] enabled in controller?.setAudioAnalysis(enabled) }

@@ -70,7 +70,7 @@ struct LibraryAPIClient: LibraryFeedFetching {
 }
 
 /// Lyrics contract: GET /api/v1/tracks/{id}/lyrics returns optional LRC and plain text.
-struct TrackLyrics: Equatable, Sendable {
+struct TrackLyrics: Codable, Equatable, Sendable {
     let synced: String
     let plain: String
 

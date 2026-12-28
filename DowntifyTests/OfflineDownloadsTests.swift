@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 import XCTest
 @testable import Downtify
 
@@ -249,6 +249,68 @@ final class OfflineDownloadsTests: XCTestCase {
     }
 
     @MainActor
+    func testSavedSongKeepsItsLyricsAndCoverUntilItIsDeleted() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let ready = record(state: .ready, bytes: 8)
+        try seed([ready], in: directory)
+        let lyrics = TrackLyrics(synced: "[00:01.00]Hello", plain: "Hello")
+        let cover = png()
+        let downloads = OfflineDownloads(directory: directory, api: PendingPreparation(), configuration: { _ in .ephemeral })
+        downloads.extras = FixedExtras(lyrics: lyrics, cover: cover)
+        downloads.setSession(session())
+        downloads.reconnect()
+        try await waitForFiles(3, in: directory)
+
+        // A later launch without the server still has both.
+        let offline = OfflineDownloads(directory: directory, api: PendingPreparation())
+        offline.setSession(session())
+        XCTAssertEqual(offline.savedLyrics(trackID: "song", session: session()), lyrics)
+        XCTAssertEqual(offline.savedCover(trackID: "song", session: session()), cover)
+        XCTAssertNil(offline.savedLyrics(trackID: "song", session: session(device: "new-pairing")))
+
+        try offline.delete(ready.id)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["downloads.json"])
+    }
+
+    @MainActor
+    func testSongWithoutLyricsOrCoverIsAskedForOnlyOnce() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try seed([record(state: .ready, bytes: 8)], in: directory)
+        let downloads = OfflineDownloads(directory: directory, api: PendingPreparation(), configuration: { _ in .ephemeral })
+        downloads.extras = FixedExtras(lyrics: nil, cover: nil)
+        downloads.setSession(session())
+        downloads.reconnect()
+        try await waitForFiles(3, in: directory)
+
+        XCTAssertNil(downloads.savedLyrics(trackID: "song", session: session()))
+        XCTAssertNil(downloads.savedCover(trackID: "song", session: session()))
+    }
+
+    func testExtrasRespectWiFiOnlyAndTreatNotFoundAsNone() async throws {
+        let transport = NotFoundTransport(info: #"{"product":"Downtify","server_id":"server","api_version":1,"capabilities":{"lyrics":true}}"#)
+        let lyrics = try await OfflineExtrasAPI(transport: transport).lyrics(for: track(), session: session(), wifiOnly: true)
+        XCTAssertNil(lyrics)
+        let requests = await transport.requests
+        XCTAssertEqual(requests.map { $0.url?.lastPathComponent }, ["info", "lyrics"])
+        XCTAssertTrue(requests.allSatisfy { !$0.allowsCellularAccess })
+    }
+
+    @MainActor
+    private func waitForFiles(_ count: Int, in directory: URL) async throws {
+        for _ in 0..<200 {
+            if try FileManager.default.contentsOfDirectory(atPath: directory.path).count == count { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTFail("Expected \(count) files")
+    }
+
+    private func png() -> Data {
+        UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).pngData { $0.fill(CGRect(x: 0, y: 0, width: 2, height: 2)) }
+    }
+
+    @MainActor
     private func waitForFailure(_ id: UUID, in downloads: OfflineDownloads) async throws {
         for _ in 0..<100 {
             if case .failed = downloads.currentDownloads.first(where: { $0.id == id })?.state { return }
@@ -301,6 +363,30 @@ private struct PendingPreparation: OfflineDownloadPreparing {
                  wifiOnly: Bool) async throws -> OfflineDownloadSource {
         try await Task.sleep(for: .seconds(60))
         throw CancellationError()
+    }
+}
+
+private struct FixedExtras: OfflineExtrasFetching {
+    let lyrics: TrackLyrics?
+    let cover: Data?
+
+    func lyrics(for track: LibraryTrack, session: DeviceSession, wifiOnly: Bool) async throws -> TrackLyrics? { lyrics }
+    func cover(for track: LibraryTrack, session: DeviceSession, wifiOnly: Bool) async throws -> Data? { cover }
+}
+
+/// Answers the server info request, then 404 for everything else.
+private actor NotFoundTransport: HTTPDataLoading {
+    let info: String
+    private(set) var requests: [URLRequest] = []
+
+    init(info: String) { self.info = info }
+
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        requests.append(request)
+        let isInfo = request.url?.lastPathComponent == "info"
+        return (Data((isInfo ? info : "{}").utf8),
+                HTTPURLResponse(url: request.url!, statusCode: isInfo ? 200 : 404, httpVersion: "HTTP/1.1",
+                                headerFields: ["Content-Type": "application/json"])!)
     }
 }
 

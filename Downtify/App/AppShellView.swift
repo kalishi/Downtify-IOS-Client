@@ -2354,6 +2354,8 @@ final class ArtworkLoader: ObservableObject {
     private var cachedSession: DeviceSession?
     /// Covers already shown, kept per server across launches and used when the server cannot be reached (#163).
     private let disk: ArtworkDiskCache
+    /// The cover saved with a song on this device, for when iOS has purged the disk cache.
+    var savedCover: ((_ trackID: String, DeviceSession) -> Data?)?
 
     init(connection: ConnectionService, transport: any HTTPDataLoading = ConnectionHTTPTransport(),
          disk: ArtworkDiskCache = .shared) {
@@ -2395,7 +2397,7 @@ final class ArtworkLoader: ObservableObject {
 
     func image(for track: LibraryTrack, size: Int) async -> UIImage? {
         guard track.hasCover, !track.id.isEmpty else { return nil }
-        return await image(key: "track:\(track.id):\(size)") { address in
+        return await image(key: "track:\(track.id):\(size)", trackID: track.id) { address in
             let url = address.url(for: "/api/v1/tracks").appendingPathComponent(track.id).appendingPathComponent("cover")
             return (url, URLQueryItem(name: "size", value: String(size)))
         }
@@ -2414,7 +2416,7 @@ final class ArtworkLoader: ObservableObject {
         }
     }
 
-    private func image(key: String, route: @escaping (ServerAddress) -> (URL, URLQueryItem)) async -> UIImage? {
+    private func image(key: String, trackID: String? = nil, route: @escaping (ServerAddress) -> (URL, URLQueryItem)) async -> UIImage? {
         do {
             guard let session = try await connection.restoreSession() else {
                 cache.removeAllObjects()
@@ -2434,6 +2436,11 @@ final class ArtworkLoader: ObservableObject {
                 if saved.isStale {
                     Task { [weak self] in _ = try? await self?.fetch(key: key, route: route, session: session) }
                 }
+                return image
+            }
+            if let trackID, let data = savedCover?(trackID, session), let image = UIImage(data: data) {
+                cache.setObject(image, forKey: key as NSString, cost: data.count)
+                Task { [weak self] in _ = try? await self?.fetch(key: key, route: route, session: session) }
                 return image
             }
             return try await fetch(key: key, route: route, session: session)

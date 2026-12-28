@@ -305,9 +305,23 @@ final class PlaybackController: ObservableObject {
     /// Transport for lyrics requests. The app container replaces it so debug fixtures and staging guards apply.
     var lyricsTransport: any HTTPDataLoading = ConnectionHTTPTransport()
 
+    /// Lyrics saved with the songs on this device.
+    weak var savedLyrics: (any OfflineLyricsStoring)?
+
+    /// Saved lyrics show at once, also offline, and are refreshed in the background for the next time.
     func lyrics(for trackID: String) async throws -> TrackLyrics? {
         guard let session else { return nil }
-        return try await TrackLyricsAPI(transport: lyricsTransport).fetch(trackID: trackID, session: session)
+        guard let saved = savedLyrics?.savedLyrics(trackID: trackID, session: session) else {
+            return try await fetchLyrics(for: trackID, session: session)
+        }
+        Task { [weak self] in _ = try? await self?.fetchLyrics(for: trackID, session: session) }
+        return saved
+    }
+
+    private func fetchLyrics(for trackID: String, session: DeviceSession) async throws -> TrackLyrics? {
+        let lyrics = try await TrackLyricsAPI(transport: lyricsTransport).fetch(trackID: trackID, session: session)
+        if let lyrics { savedLyrics?.saveLyrics(lyrics, trackID: trackID, session: session) }
+        return lyrics
     }
 
     func lyricsOffsetKey(trackID: String) -> String {

@@ -96,3 +96,52 @@ struct OfflineDownloadAPI: OfflineDownloadPreparing {
         let urls: [String]
     }
 }
+
+/// Fetches what a saved song shows besides its audio. Nil means the server has none.
+protocol OfflineExtrasFetching {
+    func lyrics(for track: LibraryTrack, session: DeviceSession, wifiOnly: Bool) async throws -> TrackLyrics?
+    func cover(for track: LibraryTrack, session: DeviceSession, wifiOnly: Bool) async throws -> Data?
+}
+
+struct OfflineExtrasAPI: OfflineExtrasFetching {
+    var transport: any HTTPDataLoading = ConnectionHTTPTransport()
+
+    func lyrics(for track: LibraryTrack, session: DeviceSession, wifiOnly: Bool) async throws -> TrackLyrics? {
+        try await nilWhenMissing {
+            try await TrackLyricsAPI(transport: CellularPolicyTransport(base: transport, wifiOnly: wifiOnly))
+                .fetch(trackID: track.id, session: session)
+        }
+    }
+
+    func cover(for track: LibraryTrack, session: DeviceSession, wifiOnly: Bool) async throws -> Data? {
+        guard track.hasCover, !track.id.isEmpty else { return nil }
+        let transport = CellularPolicyTransport(base: transport, wifiOnly: wifiOnly)
+        return try await nilWhenMissing {
+            let address = try await LibraryAPIClient(transport: transport).verifiedAddress(for: session)
+            let url = address.url(for: "/api/v1/tracks").appendingPathComponent(track.id).appendingPathComponent("cover")
+            guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+            components.queryItems = [URLQueryItem(name: "size", value: "600")]
+            guard let requestURL = components.url else { return nil }
+            var request = URLRequest(url: requestURL)
+            request.setValue("Bearer \(session.token)", forHTTPHeaderField: "Authorization")
+            request.setValue("image/jpeg", forHTTPHeaderField: "Accept")
+            return try await APIClient(session: transport, allowsInsecureRequests: session.allowsInsecureHTTP)
+                .send(request, to: address)
+        }
+    }
+
+    private func nilWhenMissing<Value>(_ load: () async throws -> Value?) async throws -> Value? {
+        do { return try await load() } catch APIError.httpStatus(404, _) { return nil }
+    }
+}
+
+private struct CellularPolicyTransport: HTTPDataLoading {
+    let base: any HTTPDataLoading
+    let wifiOnly: Bool
+
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        var request = request
+        request.allowsCellularAccess = !wifiOnly
+        return try await base.data(for: request)
+    }
+}
