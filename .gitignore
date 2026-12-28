@@ -16,3 +16,7 @@ xcuserdata/
 # Local staging credentials and test server config (issue #48)
 .local/
 .build/
+
+# Sortie de xtool (compilation depuis WSL)
+xtool/
+*.ipa
