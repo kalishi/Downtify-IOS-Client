@@ -14,8 +14,13 @@ concurrency:
 
 jobs:
   unit-tests:
-    name: Unit tests
-    runs-on: macos-15
+    name: Unit tests (${{ matrix.runner }})
+    # Two kinds of machine: GitHub may have none of one kind free.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
