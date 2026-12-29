@@ -819,13 +819,6 @@
 "Close Now Playing" = "Şimdi Çalıyor’u kapat";
 
 /* About page release notes 0.1.2 (22) */
-"New iAmp theme: a classic desktop-player look with an LED clock, a live spectrum analyzer, an equalizer window and a playlist window" = "Yeni iAmp teması: LED saat, canlı spektrum analizörü, ekolayzer penceresi ve çalma listesi penceresiyle klasik masaüstü oynatıcı görünümü";
-"Balance: shift playback left or right in Settings → Playback" = "Denge: Ayarlar → Oynatma bölümünden sesi sola veya sağa kaydırın";
-"Search looks the same in every theme, with Browse tiles, suggestions and cover art" = "Arama her temada aynı görünüyor: göz atma kutucukları, öneriler ve kapak görselleriyle";
-"Catalog search starts when you press Search or type more than three letters" = "Katalog araması Ara’ya bastığınızda veya üçten fazla harf yazdığınızda başlar";
-"On This Device can be browsed by artist, album and playlist" = "“Bu Cihazda” artık sanatçıya, albüme ve çalma listesine göre gezilebilir";
-"Library albums show the rest of the album, with Play Full Album and Add Missing" = "Kitaplıktaki albümler albümün geri kalanını gösterir; Tüm Albümü Çal ve Eksikleri Ekle seçenekleriyle";
-"Covers you've seen are saved, so they appear again offline and after a restart" = "Gördüğünüz kapaklar kaydedilir; çevrimdışıyken ve yeniden başlattıktan sonra da görünür";
 
 /* Songs the server already has */
 "Already in Library" = "Zaten kitaplıkta";
@@ -846,3 +839,8 @@
 "Resume Here" = "Buradan devam et";
 "Playback moved to %@" = "Çalma %@ cihazına taşındı";
 "That playback is no longer available." = "Bu çalma artık kullanılamıyor.";
+"Continue here: pick up on your iPhone what plays on the web or another device, and playback pauses when another device takes over" = "Buradan devam et: web’de veya başka bir cihazda çalanı iPhone’unuzda sürdürün; başka bir cihaz devraldığında oynatma duraklar";
+"Sleep timer: stop after 15, 30, 45 or 60 minutes with a fade, or at the end of the track" = "Uyku zamanlayıcısı: 15, 30, 45 veya 60 dakika sonra sesi kısarak ya da şarkının sonunda durur";
+"Lyrics and covers are saved with songs kept on this device, so they show offline" = "Şarkı sözleri ve kapaklar bu cihazda tutulan şarkılarla birlikte kaydedilir, böylece çevrimdışı da görünür";
+"Songs your server already has are no longer downloaded twice; you can still add another copy" = "Sunucunuzda zaten bulunan şarkılar artık iki kez indirilmez; yine de başka bir kopya ekleyebilirsiniz";
+"Adding an album no longer waits for the whole album before showing progress" = "Albüm eklerken ilerleme, albümün tamamı beklenmeden gösterilir";

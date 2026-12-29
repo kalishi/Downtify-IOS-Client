@@ -816,13 +816,6 @@
 "Close Now Playing" = "Fermer la lecture en cours";
 
 /* About page release notes 0.1.2 (22) */
-"New iAmp theme: a classic desktop-player look with an LED clock, a live spectrum analyzer, an equalizer window and a playlist window" = "Nouveau thème iAmp : le look classique d’un lecteur de bureau avec horloge LED, analyseur de spectre en direct, fenêtre de l’égaliseur et fenêtre de la liste de lecture";
-"Balance: shift playback left or right in Settings → Playback" = "Balance : décalez la lecture à gauche ou à droite dans Réglages → Lecture";
-"Search looks the same in every theme, with Browse tiles, suggestions and cover art" = "La recherche est identique dans tous les thèmes, avec des tuiles Parcourir, des suggestions et des pochettes";
-"Catalog search starts when you press Search or type more than three letters" = "La recherche dans le catalogue démarre lorsque vous appuyez sur Rechercher ou tapez plus de trois lettres";
-"On This Device can be browsed by artist, album and playlist" = "« Sur cet appareil » peut être parcouru par artiste, album et liste de lecture";
-"Library albums show the rest of the album, with Play Full Album and Add Missing" = "Les albums de la bibliothèque affichent le reste de l’album, avec Lire l’album complet et Ajouter les manquants";
-"Covers you've seen are saved, so they appear again offline and after a restart" = "Les pochettes déjà vues sont enregistrées et réapparaissent hors ligne et après un redémarrage";
 
 /* Songs the server already has */
 "Already in Library" = "Déjà dans la bibliothèque";
@@ -843,3 +836,8 @@
 "Resume Here" = "Reprendre ici";
 "Playback moved to %@" = "Lecture transférée vers %@";
 "That playback is no longer available." = "Cette lecture n’est plus disponible.";
+"Continue here: pick up on your iPhone what plays on the web or another device, and playback pauses when another device takes over" = "Reprendre ici : continuez sur votre iPhone ce qui joue sur le web ou un autre appareil ; la lecture se met en pause quand un autre appareil prend le relais";
+"Sleep timer: stop after 15, 30, 45 or 60 minutes with a fade, or at the end of the track" = "Minuteur de veille : arrêt après 15, 30, 45 ou 60 minutes avec un fondu, ou à la fin du morceau";
+"Lyrics and covers are saved with songs kept on this device, so they show offline" = "Les paroles et les pochettes sont enregistrées avec les titres gardés sur cet appareil et s’affichent donc hors ligne";
+"Songs your server already has are no longer downloaded twice; you can still add another copy" = "Les titres déjà présents sur votre serveur ne sont plus téléchargés deux fois ; vous pouvez toujours ajouter une autre copie";
+"Adding an album no longer waits for the whole album before showing progress" = "L’ajout d’un album n’attend plus l’album entier avant d’afficher la progression";

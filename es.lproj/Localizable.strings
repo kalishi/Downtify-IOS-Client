@@ -816,13 +816,6 @@
 "Close Now Playing" = "Cerrar En reproducción";
 
 /* About page release notes 0.1.2 (22) */
-"New iAmp theme: a classic desktop-player look with an LED clock, a live spectrum analyzer, an equalizer window and a playlist window" = "Nuevo tema iAmp: el aspecto clásico de un reproductor de escritorio con reloj LED, analizador de espectro en vivo, ventana del ecualizador y ventana de la lista";
-"Balance: shift playback left or right in Settings → Playback" = "Balance: desplaza la reproducción a la izquierda o a la derecha en Ajustes → Reproducción";
-"Search looks the same in every theme, with Browse tiles, suggestions and cover art" = "La búsqueda se ve igual en todos los temas, con mosaicos para explorar, sugerencias y portadas";
-"Catalog search starts when you press Search or type more than three letters" = "La búsqueda en el catálogo empieza al pulsar Buscar o al escribir más de tres letras";
-"On This Device can be browsed by artist, album and playlist" = "«En este dispositivo» se puede explorar por artista, álbum y lista";
-"Library albums show the rest of the album, with Play Full Album and Add Missing" = "Los álbumes de la biblioteca muestran el resto del álbum, con Reproducir álbum completo y Añadir los que faltan";
-"Covers you've seen are saved, so they appear again offline and after a restart" = "Las portadas que ya viste se guardan y vuelven a aparecer sin conexión y después de reiniciar";
 
 /* Songs the server already has */
 "Already in Library" = "Ya está en la biblioteca";
@@ -843,3 +836,8 @@
 "Resume Here" = "Continuar aquí";
 "Playback moved to %@" = "La reproducción pasó a %@";
 "That playback is no longer available." = "Esa reproducción ya no está disponible.";
+"Continue here: pick up on your iPhone what plays on the web or another device, and playback pauses when another device takes over" = "Continuar aquí: sigue en tu iPhone lo que suena en la web o en otro dispositivo; la reproducción se pausa cuando otro dispositivo toma el control";
+"Sleep timer: stop after 15, 30, 45 or 60 minutes with a fade, or at the end of the track" = "Temporizador: detiene la música tras 15, 30, 45 o 60 minutos con un fundido, o al final de la canción";
+"Lyrics and covers are saved with songs kept on this device, so they show offline" = "Las letras y portadas se guardan con las canciones conservadas en este dispositivo, así que se ven sin conexión";
+"Songs your server already has are no longer downloaded twice; you can still add another copy" = "Las canciones que tu servidor ya tiene no se descargan dos veces; aún puedes añadir otra copia";
+"Adding an album no longer waits for the whole album before showing progress" = "Al añadir un álbum, el progreso aparece sin esperar al álbum completo";

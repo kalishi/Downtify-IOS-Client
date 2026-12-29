@@ -816,13 +816,6 @@
 "Close Now Playing" = "Most szól bezárása";
 
 /* About page release notes 0.1.2 (22) */
-"New iAmp theme: a classic desktop-player look with an LED clock, a live spectrum analyzer, an equalizer window and a playlist window" = "Új iAmp téma: klasszikus asztali lejátszó megjelenés LED-órával, élő spektrumanalizátorral, hangszínszabályzó ablakkal és lejátszási lista ablakkal";
-"Balance: shift playback left or right in Settings → Playback" = "Balansz: a lejátszás balra vagy jobbra tolható a Beállítások → Lejátszás menüben";
-"Search looks the same in every theme, with Browse tiles, suggestions and cover art" = "A keresés minden témában ugyanúgy néz ki, böngészési csempékkel, javaslatokkal és borítóképekkel";
-"Catalog search starts when you press Search or type more than three letters" = "A katalógusban való keresés a Keresés gomb megnyomásakor vagy háromnál több betű beírásakor indul";
-"On This Device can be browsed by artist, album and playlist" = "Az „Ezen az eszközön” rész előadó, album és lejátszási lista szerint is böngészhető";
-"Library albums show the rest of the album, with Play Full Album and Add Missing" = "A könyvtár albumai mutatják az album többi részét is, Teljes album lejátszása és Hiányzók hozzáadása gombbal";
-"Covers you've seen are saved, so they appear again offline and after a restart" = "A már látott borítóképek mentésre kerülnek, így offline és újraindítás után is megjelennek";
 
 /* Songs the server already has */
 "Already in Library" = "Már a könyvtárban van";
@@ -843,3 +836,8 @@
 "Resume Here" = "Folytatás itt";
 "Playback moved to %@" = "A lejátszás átkerült ide: %@";
 "That playback is no longer available." = "Ez a lejátszás már nem érhető el.";
+"Continue here: pick up on your iPhone what plays on the web or another device, and playback pauses when another device takes over" = "Folytatás itt: folytasd az iPhone-odon, ami a weben vagy egy másik eszközön szól; a lejátszás szünetel, ha másik eszköz veszi át";
+"Sleep timer: stop after 15, 30, 45 or 60 minutes with a fade, or at the end of the track" = "Elalvási időzítő: leállás 15, 30, 45 vagy 60 perc után elhalkulással, vagy a szám végén";
+"Lyrics and covers are saved with songs kept on this device, so they show offline" = "A dalszövegek és borítók az eszközön megőrzött számokkal együtt mentődnek, így offline is megjelennek";
+"Songs your server already has are no longer downloaded twice; you can still add another copy" = "A szervereden már meglévő számok nem töltődnek le kétszer; továbbra is hozzáadhatsz egy másik példányt";
+"Adding an album no longer waits for the whole album before showing progress" = "Album hozzáadásakor a folyamat az egész album kivárása nélkül megjelenik";

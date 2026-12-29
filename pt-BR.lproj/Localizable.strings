@@ -816,13 +816,6 @@
 "Close Now Playing" = "Fechar Tocando agora";
 
 /* About page release notes 0.1.2 (22) */
-"New iAmp theme: a classic desktop-player look with an LED clock, a live spectrum analyzer, an equalizer window and a playlist window" = "Novo tema iAmp: o visual clássico de um player de computador com relógio de LED, analisador de espectro ao vivo, janela do equalizador e janela da playlist";
-"Balance: shift playback left or right in Settings → Playback" = "Balanço: desloque a reprodução para a esquerda ou para a direita em Ajustes → Reprodução";
-"Search looks the same in every theme, with Browse tiles, suggestions and cover art" = "A busca tem a mesma aparência em todos os temas, com blocos para explorar, sugestões e capas";
-"Catalog search starts when you press Search or type more than three letters" = "A busca no catálogo começa quando você toca em Buscar ou digita mais de três letras";
-"On This Device can be browsed by artist, album and playlist" = "“Neste dispositivo” pode ser navegado por artista, álbum e playlist";
-"Library albums show the rest of the album, with Play Full Album and Add Missing" = "Os álbuns da biblioteca mostram o resto do álbum, com Tocar álbum completo e Adicionar faltantes";
-"Covers you've seen are saved, so they appear again offline and after a restart" = "As capas que você já viu são salvas e aparecem de novo offline e depois de reiniciar";
 
 /* Songs the server already has */
 "Already in Library" = "Já está na biblioteca";
@@ -843,3 +836,8 @@
 "Resume Here" = "Continuar aqui";
 "Playback moved to %@" = "A reprodução passou para %@";
 "That playback is no longer available." = "Essa reprodução não está mais disponível.";
+"Continue here: pick up on your iPhone what plays on the web or another device, and playback pauses when another device takes over" = "Continuar aqui: retome no iPhone o que toca na web ou em outro dispositivo; a reprodução pausa quando outro dispositivo assume";
+"Sleep timer: stop after 15, 30, 45 or 60 minutes with a fade, or at the end of the track" = "Timer de sono: para após 15, 30, 45 ou 60 minutos com fade, ou no fim da música";
+"Lyrics and covers are saved with songs kept on this device, so they show offline" = "Letras e capas são salvas com as músicas mantidas neste dispositivo e aparecem offline";
+"Songs your server already has are no longer downloaded twice; you can still add another copy" = "Músicas que seu servidor já tem não são mais baixadas duas vezes; você ainda pode adicionar outra cópia";
+"Adding an album no longer waits for the whole album before showing progress" = "Ao adicionar um álbum, o progresso aparece sem esperar o álbum inteiro";

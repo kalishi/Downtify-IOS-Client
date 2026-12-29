@@ -816,13 +816,6 @@
 "Close Now Playing" = "Затваряне на „Сега звучи“";
 
 /* About page release notes 0.1.2 (22) */
-"New iAmp theme: a classic desktop-player look with an LED clock, a live spectrum analyzer, an equalizer window and a playlist window" = "Нова тема iAmp: класически вид на настолен плейър с LED часовник, спектрален анализатор на живо, прозорец на еквалайзера и прозорец на плейлиста";
-"Balance: shift playback left or right in Settings → Playback" = "Баланс: изместете звука наляво или надясно от Настройки → Възпроизвеждане";
-"Search looks the same in every theme, with Browse tiles, suggestions and cover art" = "Търсенето изглежда еднакво във всяка тема, с плочки за разглеждане, предложения и обложки";
-"Catalog search starts when you press Search or type more than three letters" = "Търсенето в каталога започва, когато натиснете „Търсене“ или въведете повече от три букви";
-"On This Device can be browsed by artist, album and playlist" = "„На това устройство“ може да се разглежда по изпълнител, албум и плейлист";
-"Library albums show the rest of the album, with Play Full Album and Add Missing" = "Албумите в библиотеката показват останалата част от албума с „Пусни целия албум“ и „Добави липсващите“";
-"Covers you've seen are saved, so they appear again offline and after a restart" = "Обложките, които сте виждали, се запазват и се показват отново офлайн и след рестартиране";
 
 /* Songs the server already has */
 "Already in Library" = "Вече е в библиотеката";
@@ -843,3 +836,8 @@
 "Resume Here" = "Продължи тук";
 "Playback moved to %@" = "Възпроизвеждането е прехвърлено на %@";
 "That playback is no longer available." = "Това възпроизвеждане вече не е налично.";
+"Continue here: pick up on your iPhone what plays on the web or another device, and playback pauses when another device takes over" = "Продължи тук: продължете на своя iPhone това, което звучи в уеб или на друго устройство; възпроизвеждането спира на пауза, когато друго устройство поеме";
+"Sleep timer: stop after 15, 30, 45 or 60 minutes with a fade, or at the end of the track" = "Таймер за сън: спиране след 15, 30, 45 или 60 минути с плавно заглушаване или в края на песента";
+"Lyrics and covers are saved with songs kept on this device, so they show offline" = "Текстовете и обложките се запазват с песните на това устройство и се показват и офлайн";
+"Songs your server already has are no longer downloaded twice; you can still add another copy" = "Песните, които вече са на вашия сървър, не се изтеглят повторно; все още можете да добавите друго копие";
+"Adding an album no longer waits for the whole album before showing progress" = "При добавяне на албум напредъкът се показва, без да се чака целият албум";

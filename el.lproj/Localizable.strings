@@ -816,13 +816,6 @@
 "Close Now Playing" = "Κλείσιμο αναπαραγωγής";
 
 /* About page release notes 0.1.2 (22) */
-"New iAmp theme: a classic desktop-player look with an LED clock, a live spectrum analyzer, an equalizer window and a playlist window" = "Νέο θέμα iAmp: η κλασική εμφάνιση ενός προγράμματος αναπαραγωγής υπολογιστή με ρολόι LED, ζωντανό αναλυτή φάσματος, παράθυρο ισοσταθμιστή και παράθυρο λίστας αναπαραγωγής";
-"Balance: shift playback left or right in Settings → Playback" = "Ισορροπία: μετακινήστε την αναπαραγωγή αριστερά ή δεξιά από Ρυθμίσεις → Αναπαραγωγή";
-"Search looks the same in every theme, with Browse tiles, suggestions and cover art" = "Η αναζήτηση φαίνεται ίδια σε κάθε θέμα, με πλακίδια περιήγησης, προτάσεις και εξώφυλλα";
-"Catalog search starts when you press Search or type more than three letters" = "Η αναζήτηση στον κατάλογο ξεκινά όταν πατάτε Αναζήτηση ή πληκτρολογείτε περισσότερα από τρία γράμματα";
-"On This Device can be browsed by artist, album and playlist" = "Το «Σε αυτή τη συσκευή» μπορεί να περιηγηθεί ανά καλλιτέχνη, άλμπουμ και λίστα αναπαραγωγής";
-"Library albums show the rest of the album, with Play Full Album and Add Missing" = "Τα άλμπουμ της βιβλιοθήκης δείχνουν το υπόλοιπο άλμπουμ, με Αναπαραγωγή όλου του άλμπουμ και Προσθήκη όσων λείπουν";
-"Covers you've seen are saved, so they appear again offline and after a restart" = "Τα εξώφυλλα που έχετε δει αποθηκεύονται, ώστε να εμφανίζονται ξανά εκτός σύνδεσης και μετά από επανεκκίνηση";
 
 /* Songs the server already has */
 "Already in Library" = "Ήδη στη βιβλιοθήκη";
@@ -843,3 +836,8 @@
 "Resume Here" = "Συνέχεια εδώ";
 "Playback moved to %@" = "Η αναπαραγωγή μεταφέρθηκε σε %@";
 "That playback is no longer available." = "Αυτή η αναπαραγωγή δεν είναι πλέον διαθέσιμη.";
+"Continue here: pick up on your iPhone what plays on the web or another device, and playback pauses when another device takes over" = "Συνέχεια εδώ: συνεχίστε στο iPhone ό,τι παίζει στον ιστό ή σε άλλη συσκευή· η αναπαραγωγή παύει όταν αναλαμβάνει άλλη συσκευή";
+"Sleep timer: stop after 15, 30, 45 or 60 minutes with a fade, or at the end of the track" = "Χρονοδιακόπτης ύπνου: διακοπή μετά από 15, 30, 45 ή 60 λεπτά με σταδιακό σβήσιμο ή στο τέλος του κομματιού";
+"Lyrics and covers are saved with songs kept on this device, so they show offline" = "Οι στίχοι και τα εξώφυλλα αποθηκεύονται με τα τραγούδια που κρατάτε σε αυτή τη συσκευή, ώστε να εμφανίζονται εκτός σύνδεσης";
+"Songs your server already has are no longer downloaded twice; you can still add another copy" = "Τα τραγούδια που έχει ήδη ο διακομιστής σας δεν κατεβαίνουν πλέον δύο φορές· μπορείτε ακόμα να προσθέσετε άλλο αντίγραφο";
+"Adding an album no longer waits for the whole album before showing progress" = "Η προσθήκη άλμπουμ δείχνει την πρόοδο χωρίς να περιμένει ολόκληρο το άλμπουμ";
